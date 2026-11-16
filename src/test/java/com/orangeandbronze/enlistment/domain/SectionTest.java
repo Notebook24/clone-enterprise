@@ -21,4 +21,23 @@ class SectionTest {
         assertThrows(ScheduleConflictException.class, () -> new SectionBuilder("B").schedule(MTH830to10).room(room).build());
     }
 
+    @Test
+    void newSection_keeps_its_instructor() {
+        // Given a faculty
+        Faculty instructor = newFaculty(5);
+        // When a section is created with that instructor
+        Section section = new SectionBuilder().instructor(instructor).build();
+        // Then the section's instructor is that faculty
+        assertSame(instructor, section.getInstructor());
+    }
+
+    @Test
+    void newSection_null_instructor() {
+        // Given no instructor
+        // When a section is created without one
+        // Then an exception is thrown
+        assertThrows(NullPointerException.class,
+                () -> new SectionBuilder().instructor(null).build());
+    }
+
 }
