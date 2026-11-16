@@ -110,3 +110,30 @@ alter table subject_prerequisites add constraint fk6ta30r0qhlti2fsjg762emtwb for
 
 --changeset enlistment:baseline-subject-prerequisites-subject-fk
 alter table subject_prerequisites add constraint fkogx9mcr8od8y3uf7cxb0spqed foreign key (subject_subject_id) references subject;
+
+--changeset enlistment:faculty-create-faculty
+create table faculty (
+    faculty_number integer not null,
+    constraint faculty_pkey primary key (faculty_number),
+    constraint faculty_number_non_negative check (faculty_number >= 0)
+);
+
+--changeset enlistment:faculty-add-section-instructor-column
+alter table section add column instructor_faculty_number integer;
+
+--changeset enlistment:faculty-add-section-instructor-fk
+alter table section add constraint section_instructor_faculty_number_fk foreign key (instructor_faculty_number) references faculty;
+
+--changeset enlistment:faculty-seed-and-assign-instructors
+insert into faculty (faculty_number) values (1), (2), (3), (4), (5);
+-- Sections running at the same time get different instructors: ABC & STU, DEF & VWX, GHI & YZA
+update section set instructor_faculty_number = 1 where section_id in ('ABC', 'YZA');
+update section set instructor_faculty_number = 2 where section_id in ('PQR', 'STU');
+update section set instructor_faculty_number = 3 where section_id in ('DEF', 'JKL');
+update section set instructor_faculty_number = 4 where section_id in ('VWX', 'MNO');
+update section set instructor_faculty_number = 5 where section_id = 'GHI';
+-- Any other pre-existing section (not in the seed data) gets faculty 1 so NOT NULL can be applied
+update section set instructor_faculty_number = 1 where instructor_faculty_number is null;
+
+--changeset enlistment:faculty-section-instructor-not-null
+alter table section alter column instructor_faculty_number set not null;
