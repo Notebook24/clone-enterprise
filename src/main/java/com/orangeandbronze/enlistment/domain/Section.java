@@ -18,13 +18,15 @@ public class Section implements Persistable<String> {
     private final Schedule schedule;
     @ManyToOne
     private final Room room;
+    @ManyToOne(optional = false)
+    private final Faculty instructor;
 
     private int numberOfStudents = 0;
 
     @Transient
     private boolean isNew = true;
 
-    public Section(String sectionId, Subject subject, Schedule schedule, Room room) {
+    public Section(String sectionId, Subject subject, Schedule schedule, Room room, Faculty instructor) {
         notBlank(sectionId,
                 "sectionId can't be null, empty or whitespace ");
         notNull(subject, "subject can't be null");
@@ -32,15 +34,17 @@ public class Section implements Persistable<String> {
                 "sectionId must be alphanumeric, was: "
                         + sectionId);
         notNull(room, "room can't be null");
+        notNull(instructor, "instructor can't be null");
         this.sectionId = sectionId;
         this.subject = subject;
         this.schedule = schedule;
+        this.instructor = instructor;
         room.addSection(this);
         this.room = room;
     }
 
-    Section(String sectionId, Subject subject, Schedule schedule, Room room, int numberOfStudents) {
-        this(sectionId, subject, schedule, room);
+    Section(String sectionId, Subject subject, Schedule schedule, Room room, Faculty instructor, int numberOfStudents) {
+        this(sectionId, subject, schedule, room, instructor);
         isTrue(numberOfStudents >= 0,
                 "numberOfStudents must be non-negative, was: " + numberOfStudents);
         this.numberOfStudents = numberOfStudents;
@@ -108,6 +112,10 @@ public class Section implements Persistable<String> {
         return room;
     }
 
+    public Faculty getInstructor() {
+        return instructor;
+    }
+
     @Override
     public String toString() {
         return sectionId;
@@ -134,5 +142,6 @@ public class Section implements Persistable<String> {
         subject = null;
         schedule = null;
         room = null;
+        instructor = null;
     }
 }
