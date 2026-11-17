@@ -112,16 +112,17 @@ class EnlistControllerIT extends ControllerIntegrationTest {
         return students;
     }
 
-    /** Creates an empty default section with its subject and a room of the given capacity. */
+    /** Creates an empty default section with its subject, instructor and a room of the given capacity. */
     private void givenSectionWithCapacity(int capacity) {
         final String roomName = "roomName";
         jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, ?)", roomName, capacity);
         jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", DEFAULT_SUBJECT_ID);
+        jdbcTemplate.update("INSERT INTO faculty (faculty_number) VALUES (?)", DEFAULT_FACULTY_NUMBER);
         jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id)" +
-                        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number)" +
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 DEFAULT_SECTION_ID, 0, Days.MTH.ordinal(), TIME_0900, TIME_1000,
-                roomName, DEFAULT_SUBJECT_ID);
+                roomName, DEFAULT_SUBJECT_ID, DEFAULT_FACULTY_NUMBER);
     }
 
     /** Seeds one enrollment and its stored count in an existing section, then loads the session student. */

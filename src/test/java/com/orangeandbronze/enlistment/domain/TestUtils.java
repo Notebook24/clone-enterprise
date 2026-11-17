@@ -20,11 +20,15 @@ public class TestUtils {
     public static final Subject DEFAULT_SUBJECT = new Subject(DEFAULT_SUBJECT_ID);
     public static final int DEFAULT_STUDENT_NUMBER = 10;
     public static final int DEFAULT_FACULTY_NUMBER = 1000;
-//    public static final Faculty DEFAULT_FACULTY = new Faculty(DEFAULT_FACULTY_NUMBER);
 
-//    public static Faculty newFaculty(int facultyNumber) {
-//        return new Faculty(facultyNumber);
-//    }
+    public static Faculty newFaculty(int facultyNumber) {
+        return new Faculty(facultyNumber);
+    }
+
+    /** Returns a fresh Faculty each call; never share one instance between tests. */
+    public static Faculty newDefaultFaculty() {
+        return newFaculty(DEFAULT_FACULTY_NUMBER);
+    }
 
     public static Student newStudent(int studentNumber, Collection<Section> sections, Collection<Subject> subjectsTaken) {
         return new Student(studentNumber, "firstname", "lastname", sections, subjectsTaken);

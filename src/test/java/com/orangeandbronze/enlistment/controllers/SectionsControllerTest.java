@@ -2,9 +2,11 @@ package com.orangeandbronze.enlistment.controllers;
 
 import com.orangeandbronze.enlistment.domain.DuplicateSectionException;
 import com.orangeandbronze.enlistment.domain.EnlistmentException;
+import com.orangeandbronze.enlistment.domain.Faculty;
 import com.orangeandbronze.enlistment.domain.Room;
 import com.orangeandbronze.enlistment.domain.Section;
 import com.orangeandbronze.enlistment.repositories.AdminRepository;
+import com.orangeandbronze.enlistment.repositories.FacultyRepository;
 import com.orangeandbronze.enlistment.repositories.RoomRepository;
 import com.orangeandbronze.enlistment.repositories.SectionRepository;
 import com.orangeandbronze.enlistment.repositories.SubjectRepository;
@@ -29,32 +31,42 @@ class SectionsControllerTest {
 
     static final String START = TIME_0830.toString();
     static final String END = TIME_1000.toString();
+    static final int UNKNOWN_FACULTY_NUMBER = 999;
 
     @Mock SubjectRepository subjectRepo;
     @Mock AdminRepository adminRepo;
     @Mock RoomRepository roomRepo;
     @Mock SectionRepository sectionRepo;
+    @Mock FacultyRepository facultyRepo;
     @Mock RedirectAttributes redirectAttrs;
 
     SectionsController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new SectionsController(subjectRepo, adminRepo, roomRepo, sectionRepo);
+        controller = new SectionsController(subjectRepo, adminRepo, roomRepo, sectionRepo, facultyRepo);
+    }
+
+    /** Stubs the default faculty into the repository and returns it. */
+    private Faculty givenDefaultFaculty() {
+        Faculty faculty = newDefaultFaculty();
+        when(facultyRepo.findById(DEFAULT_FACULTY_NUMBER)).thenReturn(Optional.of(faculty));
+        return faculty;
     }
 
     @Test
     void createSection_save_new_section_to_repository() {
-        // Given a subject and a room that exist in their repositories
+        // Given a subject, a room and a faculty that exist in their repositories
         Room room = newDefaultRoom();
+        Faculty instructor = givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
         when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(room));
 
         // When the controller receives valid arguments
         controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                START, END, DEFAULT_ROOM_NAME, redirectAttrs);
+                START, END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs);
 
-        // Then the saved section has the given id, subject, schedule and room
+        // Then the saved section has the given id, subject, schedule, room and instructor
         ArgumentCaptor<Section> captor = ArgumentCaptor.forClass(Section.class);
         verify(sectionRepo).save(captor.capture());
         Section saved = captor.getValue();
@@ -62,19 +74,21 @@ class SectionsControllerTest {
                 () -> assertEquals(DEFAULT_SECTION_ID, saved.getSectionId()),
                 () -> assertSame(DEFAULT_SUBJECT, saved.getSubject()),
                 () -> assertEquals(MTH830to10, saved.getSchedule()),
-                () -> assertSame(room, saved.getRoom())
+                () -> assertSame(room, saved.getRoom()),
+                () -> assertSame(instructor, saved.getInstructor())
         );
     }
 
     @Test
     void createSection_sets_success_flash_message_and_redirects() {
-        // Given a subject and a room that exist
+        // Given a subject, a room and a faculty that exist
+        givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
         when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
         // When the section is created
         String view = controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                START, END, DEFAULT_ROOM_NAME, redirectAttrs);
+                START, END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs);
 
         // Then a success message is flashed and the admin is redirected to the GET method
         verify(redirectAttrs).addFlashAttribute("sectionSuccessMessage",
@@ -90,7 +104,7 @@ class SectionsControllerTest {
         // When a section is created with it
         NoSuchElementException exception = assertThrows(NoSuchElementException.class,
                 () -> controller.createSection(DEFAULT_SECTION_ID, "missingSubject", MTH,
-                        START, END, DEFAULT_ROOM_NAME, redirectAttrs));
+                        START, END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs));
 
         // Then the message names the missing id and nothing is saved
         assertTrue(exception.getMessage().contains("missingSubject"));
@@ -105,7 +119,7 @@ class SectionsControllerTest {
         // When a section is created with that room
         NoSuchElementException exception = assertThrows(NoSuchElementException.class,
                 () -> controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                        START, END, "missingRoom", redirectAttrs));
+                        START, END, "missingRoom", DEFAULT_FACULTY_NUMBER, redirectAttrs));
 
         // Then the message names the missing room and nothing is saved
         assertTrue(exception.getMessage().contains("missingRoom"));
@@ -113,10 +127,27 @@ class SectionsControllerTest {
     }
 
     @Test
+    void createSection_with_unknown_faculty_throws_and_saves_nothing() {
+        // Given a subject and a room that exist, and a faculty number that does not
+        when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
+        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
+
+        // When a section is created with that faculty number
+        NoSuchElementException exception = assertThrows(NoSuchElementException.class,
+                () -> controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
+                        START, END, DEFAULT_ROOM_NAME, UNKNOWN_FACULTY_NUMBER, redirectAttrs));
+
+        // Then the message names the missing faculty number and nothing is saved
+        assertTrue(exception.getMessage().contains(String.valueOf(UNKNOWN_FACULTY_NUMBER)));
+        verify(sectionRepo, never()).save(any());
+    }
+
+    @Test
     void createSection_with_room_schedule_conflict_propagates_and_saves_nothing() {
         // Given a room that already hosts another section at the same schedule
         Room room = newDefaultRoom();
-        new Section("OtherSection", DEFAULT_SUBJECT, MTH830to10, room);
+        Faculty instructor = givenDefaultFaculty();
+        new Section("OtherSection", DEFAULT_SUBJECT, MTH830to10, room, newFaculty(DEFAULT_FACULTY_NUMBER + 1));
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
         when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(room));
 
@@ -125,7 +156,7 @@ class SectionsControllerTest {
         // (ScheduleConflictException is package-private, so check it by name)
         EnlistmentException exception = assertThrows(EnlistmentException.class,
                 () -> controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                        START, END, DEFAULT_ROOM_NAME, redirectAttrs));
+                        START, END, DEFAULT_ROOM_NAME, instructor.getFacultyNumber(), redirectAttrs));
         assertEquals("ScheduleConflictException", exception.getClass().getSimpleName());
 
         // And nothing is saved
@@ -134,7 +165,8 @@ class SectionsControllerTest {
 
     @Test
     void createSection_with_non_alphanumeric_section_id_throws_illegal_argument_and_saves_nothing() {
-        // Given a subject and a room that exist
+        // Given a subject, a room and a faculty that exist
+        givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
         when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
@@ -142,13 +174,14 @@ class SectionsControllerTest {
         // Then IllegalArgumentException is thrown; handleException() does not catch it, so the admin sees a 500 page
         assertThrows(IllegalArgumentException.class,
                 () -> controller.createSection("bad id!", DEFAULT_SUBJECT_ID, MTH,
-                        START, END, DEFAULT_ROOM_NAME, redirectAttrs));
+                        START, END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs));
         verify(sectionRepo, never()).save(any());
     }
 
     @Test
     void createSection_with_period_not_on_30_minute_boundary_throws_and_saves_nothing() {
-        // Given a subject and a room that exist
+        // Given a subject, a room and a faculty that exist
+        givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
         when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
@@ -156,7 +189,7 @@ class SectionsControllerTest {
         // Then InvalidTimeException is thrown (package-private, so check it by name)
         EnlistmentException exception = assertThrows(EnlistmentException.class,
                 () -> controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                        "08:45", END, DEFAULT_ROOM_NAME, redirectAttrs));
+                        "08:45", END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs));
         assertEquals("InvalidTimeException", exception.getClass().getSimpleName());
         verify(sectionRepo, never()).save(any());
     }
@@ -170,7 +203,7 @@ class SectionsControllerTest {
         // Then DuplicateSectionException is thrown and nothing is saved
         assertThrows(DuplicateSectionException.class,
                 () -> controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                        START, END, DEFAULT_ROOM_NAME, redirectAttrs));
+                        START, END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs));
         verify(sectionRepo, never()).save(any());
     }
 }

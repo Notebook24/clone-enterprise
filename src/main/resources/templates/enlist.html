@@ -31,7 +31,7 @@
                     <th>Subject</th>
                     <th>Schedule</th>
                     <th>Room</th>
-                    <!--th>Faculty</th-->
+                    <th>Instructor</th>
                     <th></th>
                 </tr>
 
@@ -41,7 +41,7 @@
                     <td th:text="${sectionInfo.subject}">${sectionInfo.subjectId}</td>
                     <td th:text="${sectionInfo.schedule}">${sectionInfo.schedule}</td>
                     <td th:text="${sectionInfo.room}">${sectionInfo.roomName}</td>
-                    <!--td>${sectionInfo.faculty}</td-->
+                    <td th:text="${sectionInfo.instructor.facultyNumber}">1</td>
                     <td>
                         <form action="enlist" method="post">
                             <input name="sectionId" th:value="${sectionInfo.sectionId}"
@@ -64,7 +64,7 @@
                     <th>Subject</th>
                     <th>Schedule</th>
                     <th>Room</th>
-                    <!--th>Faculty</th-->
+                    <th>Instructor</th>
                     <th></th>
                 </tr>
                 <tr th:each="sectionInfo : ${availableSections}"
@@ -73,7 +73,7 @@
                     <td th:text="${sectionInfo.subject}">${sectionInfo.subjectId}</td>
                     <td th:text="${sectionInfo.schedule}">${sectionInfo.schedule}</td>
                     <td th:text="${sectionInfo.room}">${sectionInfo.roomName}</td>
-                    <!--td>${sectionInfo.faculty}</td-->
+                    <td th:text="${sectionInfo.instructor.facultyNumber}">1</td>
                     <td>
                         <form action="enlist" method="post">
                             <input name="sectionId" th:value="${sectionInfo.sectionId}"

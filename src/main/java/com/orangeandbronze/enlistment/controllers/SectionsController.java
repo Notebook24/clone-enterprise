@@ -22,13 +22,16 @@ class SectionsController {
     private final AdminRepository adminRepo;
     private final RoomRepository roomRepo;
     private final SectionRepository sectionRepo;
+    private final FacultyRepository facultyRepo;
 
-    public SectionsController(SubjectRepository subjectRepo, AdminRepository adminRepo, RoomRepository roomRepo, SectionRepository sectionRepo) {
+    public SectionsController(SubjectRepository subjectRepo, AdminRepository adminRepo, RoomRepository roomRepo,
+                              SectionRepository sectionRepo, FacultyRepository facultyRepo) {
         // no null check for easier testing
         this.subjectRepo = subjectRepo;
         this.adminRepo = adminRepo;
         this.roomRepo = roomRepo;
         this.sectionRepo = sectionRepo;
+        this.facultyRepo = facultyRepo;
     }
 
     @ModelAttribute("admin")
@@ -43,6 +46,7 @@ class SectionsController {
         model.addAttribute("admin", admin);
         model.addAttribute("subjects", subjectRepo.findAll());
         model.addAttribute("rooms", roomRepo.findAll());
+        model.addAttribute("instructors", facultyRepo.findAll());
         model.addAttribute("sections", sectionRepo.findAll());
         return "sections";
     }
@@ -50,7 +54,7 @@ class SectionsController {
     @PostMapping
     public String createSection(@RequestParam String sectionId, @RequestParam String subjectId, @RequestParam Days days,
                                 @RequestParam String start, @RequestParam String end, @RequestParam String roomName,
-                                RedirectAttributes redirectAttrs) {
+                                @RequestParam int facultyNumber, RedirectAttributes redirectAttrs) {
 
         if (sectionRepo.existsById(sectionId)) {
             throw new DuplicateSectionException("Section with id " + sectionId + " already exists");
@@ -60,7 +64,9 @@ class SectionsController {
                 () -> new NoSuchElementException("no subject found for subjectId " + subjectId));
         Room room = roomRepo.findByIdForUpdate(roomName).orElseThrow(
                 () -> new NoSuchElementException("no room found for roomName " + roomName));
-        sectionRepo.save(new Section(sectionId, subject, toSchedule(days, start, end), room));
+        Faculty instructor = facultyRepo.findById(facultyNumber).orElseThrow(
+                () -> new NoSuchElementException("no faculty found for facultyNumber " + facultyNumber));
+        sectionRepo.save(new Section(sectionId, subject, toSchedule(days, start, end), room, instructor));
         redirectAttrs.addFlashAttribute("sectionSuccessMessage",
                 "Successfully created new section " + sectionId);
         return "redirect:sections";

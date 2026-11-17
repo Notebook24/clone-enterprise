@@ -30,20 +30,23 @@ class SectionsControllerIT extends ControllerIntegrationTest {
 
     @Test
     void createSection_save_to_db() throws Exception {
-        // Given a subject, a room, and an admin session
+        // Given a subject, a room, an instructor numbered zero (a valid number), and an admin session
+        final int instructorNumber = 0;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(instructorNumber);
         Admin admin = mock(Admin.class);
 
-        // When the admin creates a section with a valid schedule
+        // When the admin creates a section with a valid schedule and that instructor
         createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                TIME_0830, TIME_1000, DEFAULT_ROOM_NAME)
+                TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, instructorNumber)
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("sections"))
                 .andExpect(flash().attribute("sectionSuccessMessage", "Successfully created new section " + DEFAULT_SECTION_ID));
 
-        // Then the section has the requested details and is linked to its room
-        assertSectionDetails(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH, TIME_0830, TIME_1000, DEFAULT_ROOM_NAME);
+        // Then the section has the requested details, instructor, and is linked to its room
+        assertSectionDetails(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH, TIME_0830, TIME_1000,
+                DEFAULT_ROOM_NAME, instructorNumber);
         assertRoomHasSections(DEFAULT_ROOM_NAME, DEFAULT_SECTION_ID);
     }
 
@@ -53,13 +56,14 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final String conflictingSectionId = "ConflictingSection";
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         givenExistingSection();
         Admin admin = mock(Admin.class);
         int countBefore = sectionCount();
 
         // When the admin requests an overlapping section in the same room
         createSectionRequest(admin, conflictingSectionId, DEFAULT_SUBJECT_ID, MTH,
-                TIME_0900, LocalTime.of(10, 30), DEFAULT_ROOM_NAME)
+                TIME_0900, LocalTime.of(10, 30), DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("sections"))
                 .andExpect(flash().attributeExists("sectionExceptionMessage"));
@@ -73,17 +77,18 @@ class SectionsControllerIT extends ControllerIntegrationTest {
 
     @Test
     void createSection_concurrently_same_room_overlapping_schedule() throws Exception {
-        // Given a subject and a room available to several section requests
+        // Given a subject, an instructor and a room available to several section requests
         final int numberOfRequests = 5;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
 
         // When different section IDs request the same schedule in the same room concurrently
         whenSectionsCreatedConcurrently(numberOfRequests, i -> {
             try {
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME);
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -99,13 +104,14 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final String duplicateId = "DUPLICATEID";
         final int numberOfRequests = 5;
         givenSubjectAndRoomPairs(numberOfRequests);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
 
         // When each pair requests the same section ID concurrently
         whenSectionsCreatedConcurrently(numberOfRequests, i -> {
             try {
                 createSectionRequest(admin, duplicateId, "SUBJ" + i, MTH,
-                        TIME_0830, TIME_1000, "ROOM" + i);
+                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -117,9 +123,10 @@ class SectionsControllerIT extends ControllerIntegrationTest {
 
     @Test
     void createSection_concurrently_same_room_non_overlapping_schedule() throws Exception {
-        // Given one room and adjacent schedules with distinct section IDs
+        // Given one room, an instructor and adjacent schedules with distinct section IDs
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
         LocalTime[][] slots = {
                 {TIME_0830, TIME_1000},
@@ -133,7 +140,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         whenSectionsCreatedConcurrently(slots.length, i -> {
             try {
                 createSectionRequest(admin, sectionIds[i], DEFAULT_SUBJECT_ID, MTH,
-                        slots[i][0], slots[i][1], DEFAULT_ROOM_NAME);
+                        slots[i][0], slots[i][1], DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -153,6 +160,11 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, ?)", roomName, capacity);
     }
 
+    /** Inserts a faculty member who can be chosen as an instructor. */
+    private void givenFaculty(int facultyNumber) {
+        jdbcTemplate.update("INSERT INTO faculty (faculty_number) VALUES (?)", facultyNumber);
+    }
+
     /** Creates subject and room pairs with matching suffixes to identify the winning request. */
     private void givenSubjectAndRoomPairs(int count) {
         for (int i = 0; i < count; i++) {
@@ -161,20 +173,21 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         }
     }
 
-    /** Seeds the default section and its room association; the subject and room must already exist. */
+    /** Seeds the default section and its room association; the subject, room and default faculty must already exist. */
     private void givenExistingSection() {
         jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id)" +
-                        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number)" +
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 DEFAULT_SECTION_ID, 0, MTH.ordinal(), TIME_0830, TIME_1000,
-                DEFAULT_ROOM_NAME, DEFAULT_SUBJECT_ID);
+                DEFAULT_ROOM_NAME, DEFAULT_SUBJECT_ID, DEFAULT_FACULTY_NUMBER);
         jdbcTemplate.update("INSERT INTO room_sections (room_name, sections_section_id) VALUES (?, ?)",
                 DEFAULT_ROOM_NAME, DEFAULT_SECTION_ID);
     }
 
     /** Sends a section creation request with an admin session, leaving response assertions to the caller. */
     private ResultActions createSectionRequest(Admin admin, String sectionId, String subjectId, Days days,
-                                               LocalTime start, LocalTime end, String roomName) throws Exception {
+                                               LocalTime start, LocalTime end, String roomName,
+                                               int facultyNumber) throws Exception {
         return mockMvc.perform(post("/sections")
                 .sessionAttr("admin", admin)
                 .param("sectionId", sectionId)
@@ -182,18 +195,21 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                 .param("days", days.name())
                 .param("start", start.toString())
                 .param("end", end.toString())
-                .param("roomName", roomName));
+                .param("roomName", roomName)
+                .param("facultyNumber", String.valueOf(facultyNumber)));
     }
 
-    /** Checks the saved section's fields and its association with the expected room. */
+    /** Checks the saved section's fields, including its instructor, and its association with the expected room. */
     private void assertSectionDetails(String sectionId, String subjectId, Days days,
-                                      LocalTime start, LocalTime end, String roomName) {
+                                      LocalTime start, LocalTime end, String roomName,
+                                      int facultyNumber) {
         assertAll(
                 () -> {
                     int count = jdbcTemplate.queryForObject(
                             "SELECT COUNT(*) FROM section WHERE section_id = ? AND subject_subject_id = ? " +
-                                    "AND days = ? AND start_time = ? AND end_time = ? AND room_name = ?",
-                            Integer.class, sectionId, subjectId, days.ordinal(), start, end, roomName);
+                                    "AND days = ? AND start_time = ? AND end_time = ? AND room_name = ? " +
+                                    "AND instructor_faculty_number = ?",
+                            Integer.class, sectionId, subjectId, days.ordinal(), start, end, roomName, facultyNumber);
                     assertEquals(1, count,
                             "section table row does not exist with expected values");
                 },
