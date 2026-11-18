@@ -137,3 +137,17 @@ update section set instructor_faculty_number = 1 where instructor_faculty_number
 
 --changeset enlistment:faculty-section-instructor-not-null
 alter table section alter column instructor_faculty_number set not null;
+
+--changeset enlistment:faculty-add-names
+alter table faculty add column firstname varchar(255), add column lastname varchar(255);
+
+--changeset enlistment:faculty-populate-names
+update faculty set firstname = 'Alice', lastname = 'Anderson' where faculty_number = 1;
+update faculty set firstname = 'Bob', lastname = 'Brown' where faculty_number = 2;
+update faculty set firstname = 'Carol', lastname = 'Clark' where faculty_number = 3;
+update faculty set firstname = 'David', lastname = 'Davis' where faculty_number = 4;
+update faculty set firstname = 'Eva', lastname = 'Evans' where faculty_number = 5;
+
+--changeset enlistment:faculty-names-not-null
+alter table faculty alter column firstname set not null;
+alter table faculty alter column lastname set not null;
