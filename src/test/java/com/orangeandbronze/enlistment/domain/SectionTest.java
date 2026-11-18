@@ -40,4 +40,32 @@ class SectionTest {
                 () -> new SectionBuilder().instructor(null).build());
     }
 
+    @Test
+    void same_instructor_overlapping_periods_rejected() {
+        Faculty f = newDefaultFaculty();
+        new Section("A", DEFAULT_SUBJECT, MTH830to10, newRoom("R1"), f);
+        ScheduleConflictException e = assertThrows(ScheduleConflictException.class,
+                () -> new Section("B", DEFAULT_SUBJECT, MTH830to10, newRoom("R2"), f));
+        assertTrue(e.getMessage().contains(f.toString()));
+    }
+
+    @Test
+    void same_instructor_back_to_back_allowed() {
+        Faculty f = newDefaultFaculty();
+        new Section("A", DEFAULT_SUBJECT, TF830to10, newRoom("R1"), f);
+        assertDoesNotThrow(() -> new Section("B", DEFAULT_SUBJECT, TF10to1130, newRoom("R2"), f));
+    }
+
+    @Test
+    void same_instructor_different_days_allowed() {
+        Faculty f = newDefaultFaculty();
+        new Section("A", DEFAULT_SUBJECT, MTH830to10, newRoom("R1"), f);
+        assertDoesNotThrow(() -> new Section("B", DEFAULT_SUBJECT, TF830to10, newRoom("R2"), f));
+    }
+
+    @Test
+    void different_instructors_same_schedule_different_rooms_allowed() {
+        new Section("A", DEFAULT_SUBJECT, MTH830to10, newRoom("R1"), newFaculty(1));
+        assertDoesNotThrow(() -> new Section("B", DEFAULT_SUBJECT, MTH830to10, newRoom("R2"), newFaculty(2)));
+    }
 }
