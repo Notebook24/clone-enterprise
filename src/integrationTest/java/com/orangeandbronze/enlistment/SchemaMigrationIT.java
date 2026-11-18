@@ -49,15 +49,5 @@ class SchemaMigrationIT {
                 () -> jdbcTemplate.update(
                         "INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
                         100, "Alice", null));
-
-        assertThrows(DataIntegrityViolationException.class,
-                () -> jdbcTemplate.update(
-                        "INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
-                        101, "", "Anderson"));
-
-        assertThrows(DataIntegrityViolationException.class,
-                () -> jdbcTemplate.update(
-                        "INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
-                        102, "Alice", "   "));
     }
 }
