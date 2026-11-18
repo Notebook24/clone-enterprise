@@ -15,7 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.hamcrest.Matchers.containsString;
 import org.springframework.test.web.servlet.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,12 +31,35 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
+    void showSections_rendersInstructorName() throws Exception {
+        // Given a section assigned to a named instructor
+        final int instructorNumber = 50;
+        givenSubject("NamedSubject");
+        givenRoom("NamedRoom", DEFAULT_ROOM_CAPACITY);
+        givenFaculty(instructorNumber, "Alice", "Anderson");
+        jdbcTemplate.update(
+                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "NAMEDSECTION", 0, MTH.ordinal(), TIME_0830, TIME_1000,
+                "NamedRoom", "NamedSubject", instructorNumber);
+        jdbcTemplate.update("INSERT INTO room_sections (room_name, sections_section_id) VALUES (?, ?)",
+                "NamedRoom", "NAMEDSECTION");
+
+        // When the administrator views the sections page
+        mockMvc.perform(get("/sections").param("id", "1"))
+                // Then the instructor's name is rendered
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Alice")))
+                .andExpect(content().string(containsString("Anderson")));
+    }
+
+    @Test
     void createSection_save_to_db() throws Exception {
         // Given a subject, a room, an instructor numbered zero (a valid number), and an admin session
         final int instructorNumber = 0;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(instructorNumber);
+        givenFaculty(instructorNumber, "Alice", "Anderson");
         Admin admin = mock(Admin.class);
 
         // When the admin creates a section with a valid schedule and that instructor
@@ -56,7 +81,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final String conflictingSectionId = "ConflictingSection";
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         givenExistingSection();
         Admin admin = mock(Admin.class);
         int countBefore = sectionCount();
@@ -81,7 +106,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final int numberOfRequests = 5;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         Admin admin = mock(Admin.class);
 
         // When different section IDs request the same schedule in the same room concurrently
@@ -104,7 +129,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final String duplicateId = "DUPLICATEID";
         final int numberOfRequests = 5;
         givenSubjectAndRoomPairs(numberOfRequests);
-        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         Admin admin = mock(Admin.class);
 
         // When each pair requests the same section ID concurrently
@@ -126,7 +151,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         // Given one room, an instructor and adjacent schedules with distinct section IDs
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         Admin admin = mock(Admin.class);
         LocalTime[][] slots = {
                 {TIME_0830, TIME_1000},
@@ -161,8 +186,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     }
 
     /** Inserts a faculty member who can be chosen as an instructor. */
-    private void givenFaculty(int facultyNumber) {
-        jdbcTemplate.update("INSERT INTO faculty (faculty_number) VALUES (?)", facultyNumber);
+    private void givenFaculty(int facultyNumber, String firstname, String lastname) {
+        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
+                facultyNumber, firstname, lastname);
     }
 
     /** Creates subject and room pairs with matching suffixes to identify the winning request. */
