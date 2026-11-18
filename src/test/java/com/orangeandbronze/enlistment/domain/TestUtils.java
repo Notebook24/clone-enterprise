@@ -21,13 +21,13 @@ public class TestUtils {
     public static final int DEFAULT_STUDENT_NUMBER = 10;
     public static final int DEFAULT_FACULTY_NUMBER = 1000;
 
-    public static Faculty newFaculty(int facultyNumber, String firstname, String lastname) {
-        return new Faculty(facultyNumber, firstname, lastname);
+    public static Faculty newFaculty(int facultyNumber) {
+        return new Faculty(facultyNumber);
     }
 
     /** Returns a fresh Faculty each call; never share one instance between tests. */
     public static Faculty newDefaultFaculty() {
-        return newFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        return newFaculty(DEFAULT_FACULTY_NUMBER);
     }
 
     public static Student newStudent(int studentNumber, Collection<Section> sections, Collection<Subject> subjectsTaken) {
