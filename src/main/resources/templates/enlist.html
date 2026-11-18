@@ -41,7 +41,7 @@
                     <td th:text="${sectionInfo.subject}">${sectionInfo.subjectId}</td>
                     <td th:text="${sectionInfo.schedule}">${sectionInfo.schedule}</td>
                     <td th:text="${sectionInfo.room}">${sectionInfo.roomName}</td>
-                    <td th:text="${sectionInfo.instructor.firstname + ' ' + sectionInfo.instructor.lastname}">Alice Anderson</td>
+                    <td th:text="${sectionInfo.instructor.facultyNumber}">1</td>
                     <td>
                         <form action="enlist" method="post">
                             <input name="sectionId" th:value="${sectionInfo.sectionId}"
@@ -73,7 +73,7 @@
                     <td th:text="${sectionInfo.subject}">${sectionInfo.subjectId}</td>
                     <td th:text="${sectionInfo.schedule}">${sectionInfo.schedule}</td>
                     <td th:text="${sectionInfo.room}">${sectionInfo.roomName}</td>
-                    <td th:text="${sectionInfo.instructor.firstname + ' ' + sectionInfo.instructor.lastname}">Alice Anderson</td>
+                    <td th:text="${sectionInfo.instructor.facultyNumber}">1</td>
                     <td>
                         <form action="enlist" method="post">
                             <input name="sectionId" th:value="${sectionInfo.sectionId}"
