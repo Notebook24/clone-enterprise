@@ -3,9 +3,7 @@ INSERT INTO subject_prerequisites (subject_subject_id, prerequisites_subject_id)
 INSERT INTO room (name, capacity) VALUES ('AS204', 10), ('AS105', 10), ('FC103', 10), ('ENG302', 10), ('Stat213', 10),
 ('BA313', 10), ('Econ123', 10), ('Psych217', 10), ('Gym', 10), ('SmallRoom', 1);
 INSERT INTO admin (id, firstname, lastname) VALUES (1, 'Richard', 'Webber'), (2, 'Miranda', 'Bailey'), (3, 'Owen', 'Hunt');
-INSERT INTO faculty (faculty_number, firstname, lastname) VALUES
-(1, 'Alice', 'Anderson'), (2, 'Bob', 'Brown'), (3, 'Carol', 'Clark'),
-(4, 'David', 'Davis'), (5, 'Eva', 'Evans');
+INSERT INTO faculty (faculty_number) VALUES (1), (2), (3), (4), (5);
 -- Sections running at the same time get different instructors: ABC & STU, DEF & VWX, GHI & YZA
 INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number) VALUES
 ('ABC', 0, 0, '08:30', '10:00', 'AS204', 'Math1', 1),
