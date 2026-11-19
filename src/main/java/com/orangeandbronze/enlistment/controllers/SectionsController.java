@@ -3,6 +3,9 @@ package com.orangeandbronze.enlistment.controllers;
 import com.orangeandbronze.enlistment.domain.*;
 import com.orangeandbronze.enlistment.repositories.*;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.annotation.*;
 import org.springframework.ui.*;
@@ -52,6 +55,7 @@ class SectionsController {
     }
 
     @PostMapping
+    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 25))
     public String createSection(@RequestParam String sectionId, @RequestParam String subjectId, @RequestParam Days days,
                                 @RequestParam String start, @RequestParam String end, @RequestParam String roomName,
                                 @RequestParam int facultyNumber, RedirectAttributes redirectAttrs) {
@@ -62,7 +66,7 @@ class SectionsController {
 
         Subject subject = subjectRepo.findById(subjectId).orElseThrow(
                 () -> new NoSuchElementException("no subject found for subjectId " + subjectId));
-        Room room = roomRepo.findByIdForUpdate(roomName).orElseThrow(
+        Room room = roomRepo.findById(roomName).orElseThrow(
                 () -> new NoSuchElementException("no room found for roomName " + roomName));
         Faculty instructor = facultyRepo.findById(facultyNumber).orElseThrow(
                 () -> new NoSuchElementException("no faculty found for facultyNumber " + facultyNumber));
@@ -85,6 +89,12 @@ class SectionsController {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public String handleDataIntegrityViolation(RedirectAttributes redirectAttrs) {
         redirectAttrs.addFlashAttribute("sectionExceptionMessage", "Section already exists or violates constraint");
+        return "redirect:sections";
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public String handleOptimisticLockFailure(RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("sectionExceptionMessage", "The room schedule changed during your request. Please try again.");
         return "redirect:sections";
     }
 }

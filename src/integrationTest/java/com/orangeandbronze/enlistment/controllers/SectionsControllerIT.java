@@ -73,6 +73,8 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         assertSectionDetails(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH, TIME_0830, TIME_1000,
                 DEFAULT_ROOM_NAME, instructorNumber);
         assertRoomHasSections(DEFAULT_ROOM_NAME, DEFAULT_SECTION_ID);
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT version FROM room WHERE name = ?", Integer.class, DEFAULT_ROOM_NAME));
     }
 
     @Test
