@@ -76,11 +76,15 @@
                                 <tr>
                                     <th></th>
                                     <th>Faculty #</th>
+                                    <th>First name</th>
+                                    <th>Last name</th>
                                 </tr>
                                 <tr th:each="instructor : ${instructors}">
                                     <td><input form="new_section" name="facultyNumber"
                                                th:value="${instructor.facultyNumber}" type="radio"></td>
                                     <td th:text="${instructor.facultyNumber}">1234</td>
+                                    <td th:text="${instructor.firstname}">Alice</td>
+                                    <td th:text="${instructor.lastname}">Anderson</td>
                                 </tr>
                             </table>
                         </div>
@@ -177,7 +181,7 @@
                     <td th:text="${section.subject}">aaa</td>
                     <td th:text="${section.schedule}">bbb</td>
                     <td th:text="${section.room}">ccc</td>
-                    <td th:text="${section.instructor.facultyNumber}">1</td>
+                    <td th:text="${section.instructor.firstname + ' ' + section.instructor.lastname}">Alice Anderson</td>
                 </tr>
             </table>
         </div>

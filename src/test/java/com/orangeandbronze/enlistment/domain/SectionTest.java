@@ -24,7 +24,7 @@ class SectionTest {
     @Test
     void newSection_keeps_its_instructor() {
         // Given a faculty
-        Faculty instructor = newFaculty(5);
+        Faculty instructor = newFaculty(5, "Bob", "Brown");
         // When a section is created with that instructor
         Section section = new SectionBuilder().instructor(instructor).build();
         // Then the section's instructor is that faculty

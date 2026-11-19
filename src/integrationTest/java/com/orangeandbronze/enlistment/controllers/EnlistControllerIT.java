@@ -117,7 +117,9 @@ class EnlistControllerIT extends ControllerIntegrationTest {
         final String roomName = "roomName";
         jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, ?)", roomName, capacity);
         jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", DEFAULT_SUBJECT_ID);
-        jdbcTemplate.update("INSERT INTO faculty (faculty_number) VALUES (?)", DEFAULT_FACULTY_NUMBER);
+        jdbcTemplate.update(
+                "INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
+                DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         jdbcTemplate.update(
                 "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number)" +
                         " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
