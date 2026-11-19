@@ -147,7 +147,8 @@ class SectionsControllerTest {
         // Given a room that already hosts another section at the same schedule
         Room room = newDefaultRoom();
         Faculty instructor = givenDefaultFaculty();
-        new Section("OtherSection", DEFAULT_SUBJECT, MTH830to10, room, newFaculty(DEFAULT_FACULTY_NUMBER + 1));
+        new Section("OtherSection", DEFAULT_SUBJECT, MTH830to10, room,
+                newFaculty(DEFAULT_FACULTY_NUMBER + 1, "Bob", "Brown"));
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
         when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(room));
 
