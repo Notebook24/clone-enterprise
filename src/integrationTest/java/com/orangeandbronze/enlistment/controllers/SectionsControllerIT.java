@@ -109,7 +109,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
         givenRoom(otherRoom, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         givenExistingSection();
         Admin admin = mock(Admin.class);
         int countBefore = sectionCount();
