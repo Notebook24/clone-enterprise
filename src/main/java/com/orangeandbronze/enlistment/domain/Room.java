@@ -42,9 +42,13 @@ public class Room {
         }
     }
 
-    void addSection(Section newSection) {
+    void checkForScheduleConflict(Section newSection) {
         notNull(newSection, "newSection can't be null");
-        sections.forEach(currSection -> currSection.checkForScheduleConflict(newSection));
+        sections.forEach(curr -> curr.checkForScheduleConflict(newSection));
+    }
+    
+    void addSection(Section newSection) {
+        checkForScheduleConflict(newSection);
         sections.add(newSection);
     }
 

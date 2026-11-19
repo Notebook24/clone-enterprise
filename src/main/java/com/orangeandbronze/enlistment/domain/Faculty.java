@@ -3,6 +3,8 @@ package com.orangeandbronze.enlistment.domain;
 import jakarta.persistence.*;
 
 import static org.apache.commons.lang3.Validate.isTrue;
+import java.util.*;
+import static org.apache.commons.lang3.Validate.notNull;
 import static org.apache.commons.lang3.Validate.notBlank;
 
 @Entity
@@ -11,6 +13,9 @@ public class Faculty {
     private final int facultyNumber;
     private final String firstname;
     private final String lastname;
+
+    @OneToMany(mappedBy = "instructor")
+    private final Collection<Section> sections = new HashSet<>();
 
     Faculty(int facultyNumber, String firstname, String lastname) {
         isTrue(facultyNumber >= 0,
@@ -52,6 +57,24 @@ public class Faculty {
     @Override
     public int hashCode() {
         return facultyNumber;
+    }
+
+    void checkForScheduleConflict(Section newSection) {
+        notNull(newSection, "newSection can't be null");
+        for (Section curr : sections) {
+            try {
+                curr.checkForScheduleConflict(newSection);
+            } catch (ScheduleConflictException e) {
+                throw new ScheduleConflictException(
+                        "Instructor " + this + " already teaches section " + curr
+                                + " at a conflicting schedule: " + e.getMessage());
+            }
+        }
+    }
+
+    void addSection(Section newSection) {
+        checkForScheduleConflict(newSection);
+        sections.add(newSection);
     }
 
     // For JPA only. Do not call!

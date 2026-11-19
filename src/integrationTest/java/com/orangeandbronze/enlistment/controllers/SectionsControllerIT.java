@@ -159,6 +159,35 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     }
 
     @Test
+    void createSection_overlaps_instructor_schedule_in_different_room() throws Exception {
+        // Given an instructor already teaching MTH 08:30-10:00 in the default room,
+        // and a second, empty room (so the room rule can't be what fires)
+        final String conflictingSectionId = "InstructorConflict";
+        final String otherRoom = "OtherRoom";
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenRoom(otherRoom, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenExistingSection();
+        Admin admin = mock(Admin.class);
+        int countBefore = sectionCount();
+
+        // When the admin requests an overlapping section for the same instructor in the other room
+        createSectionRequest(admin, conflictingSectionId, DEFAULT_SUBJECT_ID, MTH,
+                TIME_0900, LocalTime.of(10, 30), otherRoom, DEFAULT_FACULTY_NUMBER)
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("sections"))
+                .andExpect(flash().attribute("sectionExceptionMessage",
+                        containsString("Faculty# " + DEFAULT_FACULTY_NUMBER)));
+
+        // Then no section row or room link is created, and the section count is unchanged
+        assertAll(
+                () -> assertSectionAbsent(conflictingSectionId),
+                () -> assertSectionCount(countBefore)
+        );
+    }
+
+    @Test
     void createSection_concurrently_same_room_overlapping_schedule() throws Exception {
         // Given a subject, an instructor and a room available to several section requests
         final int numberOfRequests = 5;

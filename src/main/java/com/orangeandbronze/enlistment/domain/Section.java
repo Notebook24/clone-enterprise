@@ -44,8 +44,12 @@ public class Section implements Persistable<String> {
         this.subject = subject;
         this.schedule = schedule;
         this.instructor = instructor;
-        room.addSection(this);
         this.room = room;
+        // Check both conflicts before changing either object
+        room.checkForScheduleConflict(this);
+        instructor.checkForScheduleConflict(this);
+        room.addSection(this);
+        instructor.addSection(this);
     }
 
     Section(String sectionId, Subject subject, Schedule schedule, Room room, Faculty instructor, int numberOfStudents) {

@@ -207,4 +207,20 @@ class SectionsControllerTest {
                         START, END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs));
         verify(sectionRepo, never()).save(any());
     }
+
+    @Test
+    void createSection_with_instructor_schedule_conflict_propagates_and_saves_nothing() {
+        Faculty instructor = givenDefaultFaculty();
+        Room otherRoom = newRoom("OtherRoom");
+        new Section("OtherSection", DEFAULT_SUBJECT, MTH830to10, otherRoom, instructor);
+        when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
+        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
+
+        EnlistmentException e = assertThrows(EnlistmentException.class,
+                () -> controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
+                        START, END, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER, redirectAttrs));
+        assertEquals("ScheduleConflictException", e.getClass().getSimpleName());
+        assertTrue(e.getMessage().contains(instructor.toString()));
+        verify(sectionRepo, never()).save(any());
+    }
 }
