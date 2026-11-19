@@ -3,6 +3,9 @@ package com.orangeandbronze.enlistment.controllers;
 import com.orangeandbronze.enlistment.domain.*;
 import com.orangeandbronze.enlistment.repositories.*;
 import jakarta.persistence.EntityManager;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.*;
 import org.springframework.ui.*;
@@ -69,12 +72,13 @@ class EnlistController {
     }
 
     @PostMapping
+    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 25))
     public String enlistOrCancel(@RequestParam String sectionId,
                                  @RequestParam UserAction userAction, Model model) {
         Student student = (Student) model.getAttribute("student");
         Student updated = transactionTemplate.execute(status -> {
             Student managed = entityManager.merge(student);
-            Section section = sectionRepo.findByIdForUpdate(sectionId).orElseThrow(
+            Section section = sectionRepo.findById(sectionId).orElseThrow(
                     () -> new NoSuchElementException("No section for sectionId " + sectionId));
             userAction.act(managed, section);
             studentRepo.save(managed);
@@ -90,6 +94,12 @@ class EnlistController {
     @ExceptionHandler(EnlistmentException.class)
     public String handleException(RedirectAttributes redirectAttrs, EnlistmentException e) {
         redirectAttrs.addFlashAttribute("enlistmentExceptionMessage", e.getMessage());
+        return "redirect:enlist";
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public String handleOptimisticLockFailure(RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("enlistmentExceptionMessage", "The section changed during your request. Please try again.");
         return "redirect:enlist";
     }
 
