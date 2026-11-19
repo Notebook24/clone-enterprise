@@ -1,6 +1,8 @@
 package com.orangeandbronze.enlistment.controllers;
 
 import com.orangeandbronze.enlistment.domain.*;
+import com.orangeandbronze.enlistment.repositories.RoomRepository;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.*;
 
 import java.time.*;
@@ -19,8 +21,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.hamcrest.Matchers.containsString;
 import org.springframework.test.web.servlet.*;
+import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class SectionsControllerIT extends ControllerIntegrationTest {
 
@@ -29,6 +35,12 @@ class SectionsControllerIT extends ControllerIntegrationTest {
  
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private RoomRepository roomRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void showSections_rendersInstructorName() throws Exception {
@@ -73,6 +85,52 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         assertSectionDetails(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH, TIME_0830, TIME_1000,
                 DEFAULT_ROOM_NAME, instructorNumber);
         assertRoomHasSections(DEFAULT_ROOM_NAME, DEFAULT_SECTION_ID);
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT version FROM room WHERE name = ?", Integer.class, DEFAULT_ROOM_NAME));
+    }
+
+    @Test
+    void createSection_reports_error_when_optimistic_lock_retries_run_out() throws Exception {
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        Admin admin = mock(Admin.class);
+
+        TransactionTemplate competingUpdate = new TransactionTemplate(transactionManager);
+        competingUpdate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        MethodInterceptor bumpVersionAfterRead = invocation -> {
+            Object result = invocation.proceed();
+            if (invocation.getMethod().getName().equals("findById")
+                    && DEFAULT_ROOM_NAME.equals(invocation.getArguments()[0])) {
+                // Commit the version bump after the read so Hibernate holds a stale room version.
+                competingUpdate.executeWithoutResult(status -> {
+                    // Fail quickly if the room lookup holds a lock that blocks the update.
+                    jdbcTemplate.execute("SET LOCAL lock_timeout = '2s'");
+                    assertEquals(1, jdbcTemplate.update(
+                            "UPDATE room SET version = version + 1 WHERE name = ?", DEFAULT_ROOM_NAME));
+                });
+            }
+            return result;
+        };
+
+        // Hook the real repository so the POST still exercises Spring's retry and transaction advice.
+        Advised repositoryProxy = (Advised) roomRepository;
+        repositoryProxy.addAdvice(0, bumpVersionAfterRead);
+        try {
+            // One POST hits the same forced conflict on every attempt.
+            createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
+                    TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("sections"))
+                    .andExpect(flash().attributeCount(1))
+                    .andExpect(flash().attribute("sectionExceptionMessage",
+                            "The room schedule changed during your request. Please try again."));
+        } finally {
+            repositoryProxy.removeAdvice(bumpVersionAfterRead);
+        }
+
+        // A commit-time conflict must roll back both the section and its room link.
+        assertSectionAbsent(DEFAULT_SECTION_ID);
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.orangeandbronze.enlistment.domain;
 
 import jakarta.persistence.*;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.ColumnDefault;
 import org.springframework.data.domain.Persistable;
 import java.util.*;
 
@@ -22,6 +23,10 @@ public class Section implements Persistable<String> {
     private final Faculty instructor;
 
     private int numberOfStudents = 0;
+
+    @Version
+    @ColumnDefault("0")
+    private int version;
 
     @Transient
     private boolean isNew = true;

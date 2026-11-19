@@ -60,7 +60,7 @@ class SectionsControllerTest {
         Room room = newDefaultRoom();
         Faculty instructor = givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
-        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(room));
+        when(roomRepo.findById(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(room));
 
         // When the controller receives valid arguments
         controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
@@ -84,7 +84,7 @@ class SectionsControllerTest {
         // Given a subject, a room and a faculty that exist
         givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
-        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
+        when(roomRepo.findById(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
         // When the section is created
         String view = controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
@@ -130,7 +130,7 @@ class SectionsControllerTest {
     void createSection_with_unknown_faculty_throws_and_saves_nothing() {
         // Given a subject and a room that exist, and a faculty number that does not
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
-        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
+        when(roomRepo.findById(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
         // When a section is created with that faculty number
         NoSuchElementException exception = assertThrows(NoSuchElementException.class,
@@ -150,7 +150,7 @@ class SectionsControllerTest {
         new Section("OtherSection", DEFAULT_SUBJECT, MTH830to10, room,
                 newFaculty(DEFAULT_FACULTY_NUMBER + 1, "Bob", "Brown"));
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
-        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(room));
+        when(roomRepo.findById(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(room));
 
         // When a section is created at an overlapping schedule in that room
         // Then the conflict propagates, so handleException() can show it
@@ -169,7 +169,7 @@ class SectionsControllerTest {
         // Given a subject, a room and a faculty that exist
         givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
-        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
+        when(roomRepo.findById(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
         // When the section id is not alphanumeric
         // Then IllegalArgumentException is thrown; handleException() does not catch it, so the admin sees a 500 page
@@ -184,7 +184,7 @@ class SectionsControllerTest {
         // Given a subject, a room and a faculty that exist
         givenDefaultFaculty();
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
-        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
+        when(roomRepo.findById(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
         // When the start time is not on :00 or :30
         // Then InvalidTimeException is thrown (package-private, so check it by name)
