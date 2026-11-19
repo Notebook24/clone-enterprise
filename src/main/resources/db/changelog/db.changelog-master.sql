@@ -155,3 +155,7 @@ alter table faculty alter column lastname set not null;
 --changeset enlistment:faculty-names-not-blank
 alter table faculty add constraint faculty_firstname_not_blank check (btrim(firstname) <> '');
 alter table faculty add constraint faculty_lastname_not_blank check (btrim(lastname) <> '');
+
+--changeset enlistment:add-optimistic-lock-versions
+alter table section add column version integer not null default 0;
+alter table room add column version integer not null default 0;
