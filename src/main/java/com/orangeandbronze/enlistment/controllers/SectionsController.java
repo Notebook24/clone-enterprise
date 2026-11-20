@@ -60,24 +60,38 @@ class SectionsController {
                                 @RequestParam String start, @RequestParam String end, @RequestParam String roomName,
                                 @RequestParam int facultyNumber, RedirectAttributes redirectAttrs) {
 
-        if (sectionRepo.existsById(sectionId)) {
-            throw new DuplicateSectionException("Section with id " + sectionId + " already exists");
-        }
-
-        Subject subject = subjectRepo.findById(subjectId).orElseThrow(
-                () -> new NoSuchElementException("no subject found for subjectId " + subjectId));
-        Room room = roomRepo.findById(roomName).orElseThrow(
-                () -> new NoSuchElementException("no room found for roomName " + roomName));
-        Faculty instructor = facultyRepo.findByIdForUpdate(facultyNumber).orElseThrow(
-                () -> new NoSuchElementException("no faculty found for facultyNumber " + facultyNumber));
+        checkSectionDoesNotExist(sectionId);
+        Subject subject = findSubject(subjectId);
+        Room room = findRoom(roomName);
+        Faculty instructor = findInstructor(facultyNumber);
         sectionRepo.save(new Section(sectionId, subject, toSchedule(days, start, end), room, instructor));
-        redirectAttrs.addFlashAttribute("sectionSuccessMessage",
-                "Successfully created new section " + sectionId);
+        redirectAttrs.addFlashAttribute("sectionSuccessMessage", "Successfully created new section " + sectionId);
         return "redirect:sections";
     }
 
     private Schedule toSchedule(Days days, String start, String end) {
         return new Schedule(days, new Period(LocalTime.parse(start), LocalTime.parse(end)));
+    }
+
+    private void checkSectionDoesNotExist(String sectionId) {
+        if (sectionRepo.existsById(sectionId)) {
+            throw new DuplicateSectionException("Section with id " + sectionId + " already exists");
+        }
+    }
+
+    private Subject findSubject(String subjectId) {
+        return subjectRepo.findById(subjectId).orElseThrow(
+                () -> new NoSuchElementException("no subject found for subjectId " + subjectId));
+    }
+
+    private Room findRoom(String roomName) {
+        return roomRepo.findById(roomName).orElseThrow(
+                () -> new NoSuchElementException("no room found for roomName " + roomName));
+    }
+
+    private Faculty findInstructor(int facultyNumber) {
+        return facultyRepo.findByIdForUpdate(facultyNumber).orElseThrow(
+                () -> new NoSuchElementException("no faculty found for facultyNumber " + facultyNumber));
     }
 
     @ExceptionHandler(EnlistmentException.class)
