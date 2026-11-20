@@ -1,6 +1,7 @@
 package com.orangeandbronze.enlistment.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 
 import static org.apache.commons.lang3.Validate.isTrue;
 import java.util.*;
@@ -15,7 +16,8 @@ public class Faculty {
     private final String lastname;
 
     @Version
-    private Integer version = 0;
+    @ColumnDefault("0")
+    private int version;
 
     @OneToMany(mappedBy = "instructor")
     private final Collection<Section> sections = new HashSet<>();
