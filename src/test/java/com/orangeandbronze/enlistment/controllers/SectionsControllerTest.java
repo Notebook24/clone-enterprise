@@ -50,7 +50,7 @@ class SectionsControllerTest {
     /** Stubs the default faculty into the repository and returns it. */
     private Faculty givenDefaultFaculty() {
         Faculty faculty = newDefaultFaculty();
-        when(facultyRepo.findById(DEFAULT_FACULTY_NUMBER)).thenReturn(Optional.of(faculty));
+        when(facultyRepo.findByIdForUpdate(DEFAULT_FACULTY_NUMBER)).thenReturn(Optional.of(faculty));
         return faculty;
     }
 

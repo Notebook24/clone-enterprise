@@ -68,7 +68,7 @@ class SectionsController {
                 () -> new NoSuchElementException("no subject found for subjectId " + subjectId));
         Room room = roomRepo.findById(roomName).orElseThrow(
                 () -> new NoSuchElementException("no room found for roomName " + roomName));
-        Faculty instructor = facultyRepo.findById(facultyNumber).orElseThrow(
+        Faculty instructor = facultyRepo.findByIdForUpdate(facultyNumber).orElseThrow(
                 () -> new NoSuchElementException("no faculty found for facultyNumber " + facultyNumber));
         sectionRepo.save(new Section(sectionId, subject, toSchedule(days, start, end), room, instructor));
         redirectAttrs.addFlashAttribute("sectionSuccessMessage",
