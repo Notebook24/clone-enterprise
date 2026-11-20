@@ -262,6 +262,86 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         assertRoomHasSections(DEFAULT_ROOM_NAME, sectionIds);
     }
 
+    @Test
+    void createSection_concurrently_different_room_same_instructor_overlapping_schedule() throws Exception {
+        // Given multiple rooms, one instructor, and distinct section IDs with overlapping schedules
+        final int numberOfRequests = 5;
+        givenSubject(DEFAULT_SUBJECT_ID);
+        for (int i = 0; i < numberOfRequests; i++) {
+            givenRoom("ROOM" + i, DEFAULT_ROOM_CAPACITY);
+        }
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        Admin admin = mock(Admin.class);
+
+        // When overlapping sections are created for the instructor across different rooms concurrently
+        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
+            try {
+                createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
+                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        // Then exactly one section is saved to the database
+        assertSectionCount(1);
+    }
+
+    @Test
+    void createSection_concurrently_different_room_same_instructor_non_overlapping_schedule() throws Exception {
+        // Given multiple rooms, one instructor, and adjacent schedules with distinct section IDs
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        Admin admin = mock(Admin.class);
+
+        LocalTime[][] slots = {
+                {TIME_0830, TIME_1000},
+                {TIME_1000, LocalTime.of(11, 30)},
+                {LocalTime.of(11, 30), LocalTime.of(13, 0)}
+        };
+        int numberOfRequests = slots.length;
+
+        for (int i = 0; i < numberOfRequests; i++) {
+            givenRoom("ROOM" + i, DEFAULT_ROOM_CAPACITY);
+        }
+
+        // When all non-overlapping sections are created for the instructor across different rooms concurrently
+        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
+            try {
+                createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
+                        slots[i][0], slots[i][1], "ROOM" + i, DEFAULT_FACULTY_NUMBER);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        // Then every requested section is saved to the database
+        assertSectionCount(numberOfRequests);
+    }
+
+    @Test
+    void createSection_concurrently_same_room_and_same_instructor_overlapping_schedule() throws Exception {
+        // Given one room, one instructor, and distinct section IDs with overlapping schedules
+        final int numberOfRequests = 5;
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        Admin admin = mock(Admin.class);
+
+        // When overlapping sections are created for the same room and instructor concurrently
+        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
+            try {
+                createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        // Then every thread finishes and exactly one section is saved to the database
+        assertSectionCount(1);
+    }
+
     /** Inserts a subject needed by the section creation requests. */
     private void givenSubject(String subjectId) {
         jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", subjectId);
