@@ -81,6 +81,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
 
     @Test
     void createSection_reports_error_when_optimistic_lock_retries_run_out() throws Exception {
+        // Given a subject, room, faculty, and interceptor forcing optimistic lock conflict on every retry
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
         givenFaculty(DEFAULT_FACULTY_NUMBER);
@@ -107,9 +108,11 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         Advised repositoryProxy = (Advised) roomRepository;
         repositoryProxy.addAdvice(0, bumpVersionAfterRead);
         try {
+            // When the admin creates a section and all optimistic lock retries are exhausted
             // One POST hits the same forced conflict on every attempt.
             createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
                     TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
+                    // Then an error flash message is set, redirecting back to sections
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("sections"))
                     .andExpect(flash().attributeCount(1))
