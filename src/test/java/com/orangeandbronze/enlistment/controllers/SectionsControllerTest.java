@@ -50,7 +50,7 @@ class SectionsControllerTest {
     /** Stubs the default faculty into the repository and returns it. */
     private Faculty givenDefaultFaculty() {
         Faculty faculty = newDefaultFaculty();
-        when(facultyRepo.findById(DEFAULT_FACULTY_NUMBER)).thenReturn(Optional.of(faculty));
+        when(facultyRepo.findByIdForUpdate(DEFAULT_FACULTY_NUMBER)).thenReturn(Optional.of(faculty));
         return faculty;
     }
 
@@ -214,7 +214,7 @@ class SectionsControllerTest {
         Room otherRoom = newRoom("OtherRoom");
         new Section("OtherSection", DEFAULT_SUBJECT, MTH830to10, otherRoom, instructor);
         when(subjectRepo.findById(DEFAULT_SUBJECT_ID)).thenReturn(Optional.of(DEFAULT_SUBJECT));
-        when(roomRepo.findByIdForUpdate(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
+        when(roomRepo.findById(DEFAULT_ROOM_NAME)).thenReturn(Optional.of(newDefaultRoom()));
 
         EnlistmentException e = assertThrows(EnlistmentException.class,
                 () -> controller.createSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,

@@ -159,3 +159,6 @@ alter table faculty add constraint faculty_lastname_not_blank check (btrim(lastn
 --changeset enlistment:add-optimistic-lock-versions
 alter table section add column version integer not null default 0;
 alter table room add column version integer not null default 0;
+
+--changeset enlistment:add-faculty-version
+ALTER TABLE faculty ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
