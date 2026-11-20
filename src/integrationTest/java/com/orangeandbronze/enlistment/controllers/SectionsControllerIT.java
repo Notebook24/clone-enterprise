@@ -357,7 +357,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
 
     /** Inserts a faculty member who can be chosen as an instructor. */
     private void givenFaculty(int facultyNumber, String firstname, String lastname) {
-        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
+        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname, version) VALUES (?, ?, ?, 0)",
                 facultyNumber, firstname, lastname);
     }
 
