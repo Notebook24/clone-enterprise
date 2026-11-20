@@ -498,10 +498,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
             }
             latch.countDown();
             for (Future<?> f : futures) {
-                try {
+                
                     f.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                } catch (ExecutionException ignored) {
-                }
+        
             }
         } finally {
             pool.shutdownNow();
