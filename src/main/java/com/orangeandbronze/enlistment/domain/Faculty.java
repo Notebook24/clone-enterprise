@@ -14,6 +14,9 @@ public class Faculty {
     private final String firstname;
     private final String lastname;
 
+    @Version
+    private Integer version = 0;
+
     @OneToMany(mappedBy = "instructor")
     private final Collection<Section> sections = new HashSet<>();
 
