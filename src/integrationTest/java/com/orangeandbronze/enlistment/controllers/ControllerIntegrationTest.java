@@ -9,6 +9,12 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
+
+import static com.orangeandbronze.enlistment.domain.TestUtils.REQUEST_TIMEOUT_SECONDS;
+
 /** Shared Spring and PostgreSQL setup for controller integration tests. */
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -28,5 +34,32 @@ abstract class ControllerIntegrationTest {
         registry.add("spring.datasource.username", container::getUsername);
         registry.add("spring.datasource.password", container::getPassword);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "create");
+    }
+
+    @FunctionalInterface
+    interface ConcurrentRequest {
+        void run(int index) throws Exception;
+    }
+
+    static void runConcurrently(int requestCount, ConcurrentRequest request) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(requestCount);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> requests = new ArrayList<>();
+        try {
+            for (int i = 0; i < requestCount; i++) {
+                int index = i;
+                requests.add(executor.submit(() -> {
+                    start.await();
+                    request.run(index);
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> result : requests) {
+                result.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }

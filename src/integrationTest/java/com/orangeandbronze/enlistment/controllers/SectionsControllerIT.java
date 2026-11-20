@@ -7,8 +7,6 @@ import org.junit.jupiter.api.*;
 
 import java.time.*;
 import java.util.*;
-import java.util.concurrent.*;
-import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
 import static com.orangeandbronze.enlistment.domain.Days.MTH;
@@ -197,14 +195,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         Admin admin = mock(Admin.class);
 
         // When different section IDs request the same schedule in the same room concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER));
 
         // Then the room contains exactly one section and one association
         assertRoomSectionCount(DEFAULT_ROOM_NAME, 1);
@@ -220,14 +213,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         Admin admin = mock(Admin.class);
 
         // When each pair requests the same section ID concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, duplicateId, "SUBJ" + i, MTH,
-                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER));
 
         // Then one complete request supplies the saved section and its room association
         assertSectionCreatedFromOneRequest(duplicateId);
@@ -249,14 +237,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                 .mapToObj(i -> "NONOVERLAP" + i).toArray(String[]::new);
 
         // When all non-overlapping sections are created in the room concurrently
-        whenSectionsCreatedConcurrently(slots.length, i -> {
-            try {
+        runConcurrently(slots.length, i ->
                 createSectionRequest(admin, sectionIds[i], DEFAULT_SUBJECT_ID, MTH,
-                        slots[i][0], slots[i][1], DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        slots[i][0], slots[i][1], DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER));
 
         // Then every requested section is stored and linked to the room
         assertRoomHasSections(DEFAULT_ROOM_NAME, sectionIds);
@@ -275,14 +258,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         int countBefore = sectionCount();
 
         // When overlapping sections are created for the instructor across different rooms concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER));
 
         // Then exactly one section is saved to the database
         assertSectionCount(countBefore + 1);
@@ -308,14 +286,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         int countBefore = sectionCount();
 
         // When all non-overlapping sections are created for the instructor across different rooms concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        slots[i][0], slots[i][1], "ROOM" + i, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        slots[i][0], slots[i][1], "ROOM" + i, DEFAULT_FACULTY_NUMBER));
 
         // Then every requested section is saved to the database
         assertSectionCount(countBefore + numberOfRequests);
@@ -332,14 +305,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         int countBefore = sectionCount();
 
         // When overlapping sections are created for the same room and instructor concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER));
 
         // Then every thread finishes and exactly one section is saved to the database
         assertSectionCount(countBefore + 1);
@@ -483,31 +451,6 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                         "SELECT COUNT(*) FROM room_sections WHERE sections_section_id = ?", Integer.class, sectionId),
                         "only one room_sections link should exist for the ID")
         );
-    }
-
-    /** Starts section requests together and waits for completion; worker exceptions are ignored. */
-    private void whenSectionsCreatedConcurrently(int threadCount, IntConsumer action) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(threadCount);
-        CountDownLatch latch = new CountDownLatch(1);
-        List<Future<?>> futures = new ArrayList<>();
-        try {
-            for (int i = 0; i < threadCount; i++) {
-                final int index = i;
-                futures.add(pool.submit(() -> {
-                    latch.await();
-                    action.accept(index);
-                    return null;
-                }));
-            }
-            latch.countDown();
-            for (Future<?> f : futures) {
-                
-                    f.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        
-            }
-        } finally {
-            pool.shutdownNow();
-        }
     }
 
 }
