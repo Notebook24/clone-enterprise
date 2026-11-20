@@ -28,6 +28,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class SectionsControllerIT extends ControllerIntegrationTest {
 
+    private static final int NAMED_INSTRUCTOR_NUMBER = 50;
+    private static final int VALID_INSTRUCTOR_NUMBER_ZERO = 0;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -40,12 +43,11 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     @Test
     void show_sections_renders_instructor_name() throws Exception {
         // Given a section assigned to a named instructor
-        final int instructorNumber = 50;
         givenSubject("NamedSubject");
         givenRoom("NamedRoom", DEFAULT_ROOM_CAPACITY);
-        givenFaculty(instructorNumber);
+        givenFaculty(NAMED_INSTRUCTOR_NUMBER);
         givenExistingSection("NAMEDSECTION", "NamedSubject", "NamedRoom",
-                MTH, TIME_0830, TIME_1000, instructorNumber);
+                MTH, TIME_0830, TIME_1000, NAMED_INSTRUCTOR_NUMBER);
 
         // When the administrator views the sections page
         mockMvc.perform(get("/sections").param("id", "1"))
@@ -58,22 +60,21 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     @Test
     void createSection_save_to_db() throws Exception {
         // Given a subject, a room, an instructor numbered zero (a valid number), and an admin session
-        final int instructorNumber = 0;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(instructorNumber);
+        givenFaculty(VALID_INSTRUCTOR_NUMBER_ZERO);
         Admin admin = mock(Admin.class);
 
         // When the admin creates a section with a valid schedule and that instructor
         createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, instructorNumber)
+                TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, VALID_INSTRUCTOR_NUMBER_ZERO)
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("sections"))
                 .andExpect(flash().attribute("sectionSuccessMessage", "Successfully created new section " + DEFAULT_SECTION_ID));
 
         // Then the section has the requested details, instructor, and is linked to its room
         assertSectionDetails(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH, TIME_0830, TIME_1000,
-                DEFAULT_ROOM_NAME, instructorNumber);
+                DEFAULT_ROOM_NAME, VALID_INSTRUCTOR_NUMBER_ZERO);
         assertRoomHasSections(DEFAULT_ROOM_NAME, DEFAULT_SECTION_ID);
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT version FROM room WHERE name = ?", Integer.class, DEFAULT_ROOM_NAME));
