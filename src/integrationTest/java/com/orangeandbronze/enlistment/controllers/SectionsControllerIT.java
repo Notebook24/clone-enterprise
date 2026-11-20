@@ -272,6 +272,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         }
         givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         Admin admin = mock(Admin.class);
+        int countBefore = sectionCount();
 
         // When overlapping sections are created for the instructor across different rooms concurrently
         whenSectionsCreatedConcurrently(numberOfRequests, i -> {
@@ -284,7 +285,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         });
 
         // Then exactly one section is saved to the database
-        assertSectionCount(1);
+        assertSectionCount(countBefore + 1);
     }
 
     @Test
@@ -304,6 +305,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         for (int i = 0; i < numberOfRequests; i++) {
             givenRoom("ROOM" + i, DEFAULT_ROOM_CAPACITY);
         }
+        int countBefore = sectionCount();
 
         // When all non-overlapping sections are created for the instructor across different rooms concurrently
         whenSectionsCreatedConcurrently(numberOfRequests, i -> {
@@ -316,7 +318,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         });
 
         // Then every requested section is saved to the database
-        assertSectionCount(numberOfRequests);
+        assertSectionCount(countBefore + numberOfRequests);
     }
 
     @Test
@@ -327,6 +329,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
         givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
         Admin admin = mock(Admin.class);
+        int countBefore = sectionCount();
 
         // When overlapping sections are created for the same room and instructor concurrently
         whenSectionsCreatedConcurrently(numberOfRequests, i -> {
@@ -339,7 +342,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         });
 
         // Then every thread finishes and exactly one section is saved to the database
-        assertSectionCount(1);
+        assertSectionCount(countBefore + 1);
     }
 
     /** Inserts a subject needed by the section creation requests. */
