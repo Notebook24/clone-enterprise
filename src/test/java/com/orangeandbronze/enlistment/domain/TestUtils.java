@@ -17,6 +17,8 @@ public class TestUtils {
     public static final String DEFAULT_SECTION_ID = "DefaultSection";
     public static final String DEFAULT_SUBJECT_ID = "defaultSubject";
     public static final String DEFAULT_ROOM_NAME = "DefaultRoom";
+    public static final String DEFAULT_FACULTY_FIRSTNAME = "Alice";
+    public static final String DEFAULT_FACULTY_LASTNAME = "Anderson";
     public static final Subject DEFAULT_SUBJECT = new Subject(DEFAULT_SUBJECT_ID);
     public static final int DEFAULT_STUDENT_NUMBER = 10;
     public static final int DEFAULT_FACULTY_NUMBER = 1000;
@@ -27,7 +29,7 @@ public class TestUtils {
 
     /** Returns a fresh Faculty each call; never share one instance between tests. */
     public static Faculty newDefaultFaculty() {
-        return newFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        return newFaculty(DEFAULT_FACULTY_NUMBER, DEFAULT_FACULTY_FIRSTNAME, DEFAULT_FACULTY_LASTNAME);
     }
 
     public static Student newStudent(int studentNumber, Collection<Section> sections, Collection<Subject> subjectsTaken) {

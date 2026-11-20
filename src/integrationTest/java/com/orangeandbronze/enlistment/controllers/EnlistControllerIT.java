@@ -21,9 +21,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EnlistControllerIT extends ControllerIntegrationTest {
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
     private MockMvc mockMvc;
 
     @Autowired
@@ -114,16 +111,11 @@ class EnlistControllerIT extends ControllerIntegrationTest {
     /** Creates an empty default section with its subject, instructor and a room of the given capacity. */
     private void givenSectionWithCapacity(int capacity) {
         final String roomName = "roomName";
-        jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, ?)", roomName, capacity);
-        jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", DEFAULT_SUBJECT_ID);
-        jdbcTemplate.update(
-                "INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
-                DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
-        jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number)" +
-                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                DEFAULT_SECTION_ID, 0, Days.MTH.ordinal(), TIME_0900, TIME_1000,
-                roomName, DEFAULT_SUBJECT_ID, DEFAULT_FACULTY_NUMBER);
+        givenRoom(roomName, capacity);
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenExistingSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, roomName,
+                Days.MTH, TIME_0900, TIME_1000, DEFAULT_FACULTY_NUMBER);
     }
 
     /** Seeds one enrollment and its stored count in an existing section, then loads the session student. */
