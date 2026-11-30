@@ -25,7 +25,7 @@ import static com.orangeandbronze.enlistment.domain.TestUtils.*;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.liquibase.enabled=false")
-abstract class ControllerIntegrationTest {
+public abstract class ControllerIntegrationTest {
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;

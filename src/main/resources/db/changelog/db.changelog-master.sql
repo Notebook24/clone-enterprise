@@ -162,3 +162,6 @@ alter table room add column version integer not null default 0;
 
 --changeset enlistment:add-faculty-version
 ALTER TABLE faculty ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
+
+--changeset enlistment:add-student-sections-student-index
+create index idx_student_sections_student_number on student_sections (student_student_number);
