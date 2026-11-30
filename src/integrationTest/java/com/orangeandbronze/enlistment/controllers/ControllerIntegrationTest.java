@@ -14,7 +14,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.liquibase.enabled=false")
-abstract class ControllerIntegrationTest {
+public abstract class ControllerIntegrationTest {
 
     private static final String TEST = "test";
 
