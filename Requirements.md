@@ -50,5 +50,5 @@
 - [X] Student should have firstname and lastname
 
 - [X] A section has an instructor, a member of the faculty, identified by facultyNumber. Faculty number must be non-negative.
-- [ ] Faculty should have lastname & firstname
-- [ ] Two sections cannot share the same instructor if their schedules overlap
+- [X] Faculty should have lastname & firstname
+- [X] Two sections cannot share the same instructor if their schedules overlap

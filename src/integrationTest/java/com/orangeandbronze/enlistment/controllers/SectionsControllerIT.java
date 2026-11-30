@@ -7,8 +7,6 @@ import org.junit.jupiter.api.*;
 
 import java.time.*;
 import java.util.*;
-import java.util.concurrent.*;
-import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
 import static com.orangeandbronze.enlistment.domain.Days.MTH;
@@ -30,9 +28,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class SectionsControllerIT extends ControllerIntegrationTest {
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
- 
+    private static final int NAMED_INSTRUCTOR_NUMBER = 50;
+    private static final int VALID_INSTRUCTOR_NUMBER_ZERO = 0;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -43,47 +41,40 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     private PlatformTransactionManager transactionManager;
 
     @Test
-    void showSections_rendersInstructorName() throws Exception {
+    void show_sections_renders_instructor_name() throws Exception {
         // Given a section assigned to a named instructor
-        final int instructorNumber = 50;
         givenSubject("NamedSubject");
         givenRoom("NamedRoom", DEFAULT_ROOM_CAPACITY);
-        givenFaculty(instructorNumber, "Alice", "Anderson");
-        jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                "NAMEDSECTION", 0, MTH.ordinal(), TIME_0830, TIME_1000,
-                "NamedRoom", "NamedSubject", instructorNumber);
-        jdbcTemplate.update("INSERT INTO room_sections (room_name, sections_section_id) VALUES (?, ?)",
-                "NamedRoom", "NAMEDSECTION");
+        givenFaculty(NAMED_INSTRUCTOR_NUMBER);
+        givenExistingSection("NAMEDSECTION", "NamedSubject", "NamedRoom",
+                MTH, TIME_0830, TIME_1000, NAMED_INSTRUCTOR_NUMBER);
 
         // When the administrator views the sections page
         mockMvc.perform(get("/sections").param("id", "1"))
                 // Then the instructor's name is rendered
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Alice")))
-                .andExpect(content().string(containsString("Anderson")));
+                .andExpect(content().string(containsString(DEFAULT_FACULTY_FIRSTNAME)))
+                .andExpect(content().string(containsString(DEFAULT_FACULTY_LASTNAME)));
     }
 
     @Test
     void createSection_save_to_db() throws Exception {
         // Given a subject, a room, an instructor numbered zero (a valid number), and an admin session
-        final int instructorNumber = 0;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(instructorNumber, "Alice", "Anderson");
+        givenFaculty(VALID_INSTRUCTOR_NUMBER_ZERO);
         Admin admin = mock(Admin.class);
 
         // When the admin creates a section with a valid schedule and that instructor
         createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, instructorNumber)
+                TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, VALID_INSTRUCTOR_NUMBER_ZERO)
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("sections"))
                 .andExpect(flash().attribute("sectionSuccessMessage", "Successfully created new section " + DEFAULT_SECTION_ID));
 
         // Then the section has the requested details, instructor, and is linked to its room
         assertSectionDetails(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH, TIME_0830, TIME_1000,
-                DEFAULT_ROOM_NAME, instructorNumber);
+                DEFAULT_ROOM_NAME, VALID_INSTRUCTOR_NUMBER_ZERO);
         assertRoomHasSections(DEFAULT_ROOM_NAME, DEFAULT_SECTION_ID);
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT version FROM room WHERE name = ?", Integer.class, DEFAULT_ROOM_NAME));
@@ -91,9 +82,10 @@ class SectionsControllerIT extends ControllerIntegrationTest {
 
     @Test
     void createSection_reports_error_when_optimistic_lock_retries_run_out() throws Exception {
+        // Given a subject, room, faculty, and interceptor forcing optimistic lock conflict on every retry
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
 
         TransactionTemplate competingUpdate = new TransactionTemplate(transactionManager);
@@ -117,9 +109,11 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         Advised repositoryProxy = (Advised) roomRepository;
         repositoryProxy.addAdvice(0, bumpVersionAfterRead);
         try {
+            // When the admin creates a section and all optimistic lock retries are exhausted
             // One POST hits the same forced conflict on every attempt.
             createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
                     TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
+                    // Then an error flash message is set, redirecting back to sections
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("sections"))
                     .andExpect(flash().attributeCount(1))
@@ -139,7 +133,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final String conflictingSectionId = "ConflictingSection";
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         givenExistingSection();
         Admin admin = mock(Admin.class);
         int countBefore = sectionCount();
@@ -167,7 +161,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
         givenRoom(otherRoom, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         givenExistingSection();
         Admin admin = mock(Admin.class);
         int countBefore = sectionCount();
@@ -193,18 +187,13 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final int numberOfRequests = 5;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
 
         // When different section IDs request the same schedule in the same room concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER));
 
         // Then the room contains exactly one section and one association
         assertRoomSectionCount(DEFAULT_ROOM_NAME, 1);
@@ -216,18 +205,13 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final String duplicateId = "DUPLICATEID";
         final int numberOfRequests = 5;
         givenSubjectAndRoomPairs(numberOfRequests);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
 
         // When each pair requests the same section ID concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, duplicateId, "SUBJ" + i, MTH,
-                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER));
 
         // Then one complete request supplies the saved section and its room association
         assertSectionCreatedFromOneRequest(duplicateId);
@@ -238,7 +222,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         // Given one room, an instructor and adjacent schedules with distinct section IDs
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
         LocalTime[][] slots = {
                 {TIME_0830, TIME_1000},
@@ -249,14 +233,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                 .mapToObj(i -> "NONOVERLAP" + i).toArray(String[]::new);
 
         // When all non-overlapping sections are created in the room concurrently
-        whenSectionsCreatedConcurrently(slots.length, i -> {
-            try {
+        runConcurrently(slots.length, i ->
                 createSectionRequest(admin, sectionIds[i], DEFAULT_SUBJECT_ID, MTH,
-                        slots[i][0], slots[i][1], DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        slots[i][0], slots[i][1], DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER));
 
         // Then every requested section is stored and linked to the room
         assertRoomHasSections(DEFAULT_ROOM_NAME, sectionIds);
@@ -270,19 +249,14 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         for (int i = 0; i < numberOfRequests; i++) {
             givenRoom("ROOM" + i, DEFAULT_ROOM_CAPACITY);
         }
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
         int countBefore = sectionCount();
 
         // When overlapping sections are created for the instructor across different rooms concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, "ROOM" + i, DEFAULT_FACULTY_NUMBER));
 
         // Then exactly one section is saved to the database
         assertSectionCount(countBefore + 1);
@@ -292,7 +266,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     void createSection_concurrently_different_room_same_instructor_non_overlapping_schedule() throws Exception {
         // Given multiple rooms, one instructor, and adjacent schedules with distinct section IDs
         givenSubject(DEFAULT_SUBJECT_ID);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
 
         LocalTime[][] slots = {
@@ -308,14 +282,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         int countBefore = sectionCount();
 
         // When all non-overlapping sections are created for the instructor across different rooms concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        slots[i][0], slots[i][1], "ROOM" + i, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        slots[i][0], slots[i][1], "ROOM" + i, DEFAULT_FACULTY_NUMBER));
 
         // Then every requested section is saved to the database
         assertSectionCount(countBefore + numberOfRequests);
@@ -327,38 +296,17 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         final int numberOfRequests = 5;
         givenSubject(DEFAULT_SUBJECT_ID);
         givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
-        givenFaculty(DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
         int countBefore = sectionCount();
 
         // When overlapping sections are created for the same room and instructor concurrently
-        whenSectionsCreatedConcurrently(numberOfRequests, i -> {
-            try {
+        runConcurrently(numberOfRequests, i ->
                 createSectionRequest(admin, "SEC" + i, DEFAULT_SUBJECT_ID, MTH,
-                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER));
 
         // Then every thread finishes and exactly one section is saved to the database
         assertSectionCount(countBefore + 1);
-    }
-
-    /** Inserts a subject needed by the section creation requests. */
-    private void givenSubject(String subjectId) {
-        jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", subjectId);
-    }
-
-    /** Inserts a room with the capacity required by the scenario. */
-    private void givenRoom(String roomName, int capacity) {
-        jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, ?)", roomName, capacity);
-    }
-
-    /** Inserts a faculty member who can be chosen as an instructor. */
-    private void givenFaculty(int facultyNumber, String firstname, String lastname) {
-        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
-                facultyNumber, firstname, lastname);
     }
 
     /** Creates subject and room pairs with matching suffixes to identify the winning request. */
@@ -367,17 +315,6 @@ class SectionsControllerIT extends ControllerIntegrationTest {
             givenSubject("SUBJ" + i);
             givenRoom("ROOM" + i, DEFAULT_ROOM_CAPACITY);
         }
-    }
-
-    /** Seeds the default section and its room association; the subject, room and default faculty must already exist. */
-    private void givenExistingSection() {
-        jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number)" +
-                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                DEFAULT_SECTION_ID, 0, MTH.ordinal(), TIME_0830, TIME_1000,
-                DEFAULT_ROOM_NAME, DEFAULT_SUBJECT_ID, DEFAULT_FACULTY_NUMBER);
-        jdbcTemplate.update("INSERT INTO room_sections (room_name, sections_section_id) VALUES (?, ?)",
-                DEFAULT_ROOM_NAME, DEFAULT_SECTION_ID);
     }
 
     /** Sends a section creation request with an admin session, leaving response assertions to the caller. */
@@ -483,31 +420,6 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                         "SELECT COUNT(*) FROM room_sections WHERE sections_section_id = ?", Integer.class, sectionId),
                         "only one room_sections link should exist for the ID")
         );
-    }
-
-    /** Starts section requests together and waits for completion; worker exceptions are ignored. */
-    private void whenSectionsCreatedConcurrently(int threadCount, IntConsumer action) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(threadCount);
-        CountDownLatch latch = new CountDownLatch(1);
-        List<Future<?>> futures = new ArrayList<>();
-        try {
-            for (int i = 0; i < threadCount; i++) {
-                final int index = i;
-                futures.add(pool.submit(() -> {
-                    latch.await();
-                    action.accept(index);
-                    return null;
-                }));
-            }
-            latch.countDown();
-            for (Future<?> f : futures) {
-                
-                    f.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        
-            }
-        } finally {
-            pool.shutdownNow();
-        }
     }
 
 }

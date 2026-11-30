@@ -9,8 +9,6 @@ import org.springframework.jdbc.core.*;
 import org.springframework.test.web.servlet.*;
 
 import java.util.*;
-import java.time.*;
-import java.util.concurrent.*;
 
 import static com.orangeandbronze.enlistment.controllers.UserAction.*;
 import static com.orangeandbronze.enlistment.domain.TestUtils.*;
@@ -21,9 +19,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 class EnlistControllerIT extends ControllerIntegrationTest {
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private MockMvc mockMvc;
@@ -146,16 +141,11 @@ class EnlistControllerIT extends ControllerIntegrationTest {
     /** Creates an empty default section with its subject, instructor and a room of the given capacity. */
     private void givenSectionWithCapacity(int capacity) {
         final String roomName = "roomName";
-        jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, ?)", roomName, capacity);
-        jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", DEFAULT_SUBJECT_ID);
-        jdbcTemplate.update(
-                "INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
-                DEFAULT_FACULTY_NUMBER, "Alice", "Anderson");
-        jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number)" +
-                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                DEFAULT_SECTION_ID, 0, Days.MTH.ordinal(), TIME_0900, TIME_1000,
-                roomName, DEFAULT_SUBJECT_ID, DEFAULT_FACULTY_NUMBER);
+        givenRoom(roomName, capacity);
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenExistingSection(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, roomName,
+                Days.MTH, TIME_0900, TIME_1000, DEFAULT_FACULTY_NUMBER);
     }
 
     /** Seeds one enrollment and its stored count in an existing section, then loads the session student. */
@@ -200,29 +190,8 @@ class EnlistControllerIT extends ControllerIntegrationTest {
                 "student_sections wrong count");
     }
 
-    /** Starts enlistments together and waits for completion; worker exceptions are ignored. */
     private void whenStudentsEnlistConcurrently(String sectionId, List<Student> students) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(students.size());
-        CountDownLatch latch = new CountDownLatch(1);
-        List<Future<?>> futures = new ArrayList<>();
-        try {
-            for (Student student : students) {
-                futures.add(pool.submit(() -> {
-                    latch.await();
-                    return enlistRequest(student, sectionId, ENLIST);
-                }));
-            }
-            latch.countDown();
-            for (Future<?> future : futures) {
-                try {
-                    future.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                } catch (ExecutionException e) {
-                    // A capacity rejection may surface as an exception; the DB assertions decide pass/fail.
-                }
-            }
-        } finally {
-            pool.shutdownNow();
-        }
+        runConcurrently(students.size(), i -> enlistRequest(students.get(i), sectionId, ENLIST));
     }
 
     private void givenSection(String sectionId, String subjectId, Days days, LocalTime start, LocalTime end,
