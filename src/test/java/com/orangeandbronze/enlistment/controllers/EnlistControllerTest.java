@@ -30,8 +30,9 @@ class EnlistControllerTest {
     private final StudentRepository studentRepository = mock(StudentRepository.class);
     private final EntityManager em = mock(EntityManager.class);
     private final TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
-    private final EnlistController controller = new EnlistController(sectionRepository, studentRepository, em, transactionTemplate);
-
+    private final SectionReadModel sectionReadModel = mock(SectionReadModel.class);
+    private final EnlistController controller = new EnlistController(
+            sectionRepository, studentRepository, sectionReadModel, em, transactionTemplate);
     @BeforeEach
     void runTransactionCallbacksDirectly() {
         // No real transaction in a unit test: just run the callback.
@@ -132,6 +133,29 @@ class EnlistControllerTest {
                 () -> assertTrue(savedStudent.getValue().getSections().isEmpty()),
                 () -> verify(model).addAttribute("student", student),
                 () -> assertEquals("redirect:enlist", returnVal)
+        );
+    }
+
+    @Test
+    void showSections_adds_enlisted_and_available_rows_without_calling_section_repository() {
+        Student student = newDefaultStudent();
+        Model model = mock(Model.class);
+        List<SectionRow> enlisted = List.of(
+                new SectionRow("SEC1", "Math1", "MTH 08:30 - 10:00", "AS204",
+                        new SectionRow.InstructorRow("Alice", "Anderson")));
+        List<SectionRow> available = List.of(
+                new SectionRow("SEC2", "Math2", "TF 09:00 - 10:00", "AS105",
+                        new SectionRow.InstructorRow("Bob", "Brown")));
+        when(sectionReadModel.findEnlistedSections(DEFAULT_STUDENT_NUMBER)).thenReturn(enlisted);
+        when(sectionReadModel.findAvailableSections(DEFAULT_STUDENT_NUMBER)).thenReturn(available);
+
+        String viewName = controller.showSections(model, student);
+
+        assertAll(
+                () -> assertEquals("enlist", viewName),
+                () -> verify(model).addAttribute("enlistedSections", enlisted),
+                () -> verify(model).addAttribute("availableSections", available),
+                () -> verifyNoInteractions(sectionRepository)
         );
     }
 

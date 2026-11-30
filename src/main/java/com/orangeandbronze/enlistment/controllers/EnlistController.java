@@ -31,13 +31,16 @@ class EnlistController {
     private final StudentRepository studentRepo;
     private final EntityManager entityManager;
     private final TransactionTemplate transactionTemplate;
+    private final SectionReadModel sectionReadModel;
 
-    EnlistController(SectionRepository sectionRepo, StudentRepository studentRepo, EntityManager entityManager, TransactionTemplate transactionTemplate) {
-        // no null check for easier testing
+    EnlistController(SectionRepository sectionRepo, StudentRepository studentRepo,
+                     SectionReadModel sectionReadModel, EntityManager entityManager,
+                     TransactionTemplate transactionTemplate) {
         this.sectionRepo = sectionRepo;
         this.studentRepo = studentRepo;
         this.entityManager = entityManager;
         this.transactionTemplate = transactionTemplate;
+        this.sectionReadModel = sectionReadModel;
     }
 
     @ModelAttribute
@@ -65,10 +68,9 @@ class EnlistController {
 
     @GetMapping
     public String showSections(Model model, @ModelAttribute Student student) {
-        var enlistedSections = student.getSections();
-        model.addAttribute("enlistedSections", enlistedSections);
-        model.addAttribute("availableSections", sectionRepo.findAll().stream()
-                .filter(sec -> !enlistedSections.contains(sec)).collect(Collectors.toList()));
+        int studentNumber = student.getStudentNumber();
+        model.addAttribute("enlistedSections", sectionReadModel.findEnlistedSections(studentNumber));
+        model.addAttribute("availableSections", sectionReadModel.findAvailableSections(studentNumber));
         return "enlist";
     }
 
