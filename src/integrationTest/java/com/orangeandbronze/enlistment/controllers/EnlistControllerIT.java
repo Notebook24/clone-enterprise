@@ -6,6 +6,7 @@ import com.orangeandbronze.enlistment.repositories.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.jdbc.core.*;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.*;
 
 import java.sql.PreparedStatement;
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-
+@TestPropertySource(properties = "spring.datasource.hikari.connection-init-sql=SET lock_timeout = 2000")
 class EnlistControllerIT extends ControllerIntegrationTest {
 
     @Autowired
@@ -104,9 +105,10 @@ class EnlistControllerIT extends ControllerIntegrationTest {
             try {
                 // When the student enlists and the lock cannot be acquired within the timeout
                 // Then the student is redirected with a readable message, not a 500 page
-                enlistRequest(student, DEFAULT_SECTION_ID, ENLIST)
-                        .andExpect(status().is3xxRedirection())
-                        .andExpect(flash().attributeExists("enlistmentExceptionMessage"));
+                 assertTimeoutPreemptively(java.time.Duration.ofSeconds(15), () ->
+                        enlistRequest(student, DEFAULT_SECTION_ID, ENLIST)
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(flash().attributeExists("enlistmentExceptionMessage")));
             } finally {
                 blocker.rollback();
             }
