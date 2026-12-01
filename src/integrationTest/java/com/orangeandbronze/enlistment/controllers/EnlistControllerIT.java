@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.*;
 import org.springframework.jdbc.core.*;
 import org.springframework.test.web.servlet.*;
 
+import java.sql.PreparedStatement;
+import java.time.LocalTime;
 import java.util.*;
 
 import static com.orangeandbronze.enlistment.controllers.UserAction.*;
@@ -82,6 +84,35 @@ class EnlistControllerIT extends ControllerIntegrationTest {
 
         // Then every student is enrolled
         assertSectionEnrollment(DEFAULT_SECTION_ID, NUMBER_OF_STUDENTS);
+    }
+
+    @Test
+    void enlist_when_section_lock_times_out_shows_message_not_error_page() throws Exception {
+        // Given a section whose row is locked by another connection
+        Student student = givenStudent(DEFAULT_STUDENT_NUMBER);
+        givenSectionWithCapacity(DEFAULT_ROOM_CAPACITY);
+
+        try (Connection blocker = jdbcTemplate.getDataSource().getConnection()) {
+            blocker.setAutoCommit(false);
+            try (PreparedStatement lock = blocker.prepareStatement(
+                    "SELECT 1 FROM section WHERE section_id = ? FOR UPDATE")) {
+                lock.setString(1, DEFAULT_SECTION_ID);
+                lock.execute();
+            }
+
+            try {
+                // When the student enlists and the lock cannot be acquired within the timeout
+                // Then the student is redirected with a readable message, not a 500 page
+                enlistRequest(student, DEFAULT_SECTION_ID, ENLIST)
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(flash().attributeExists("enlistmentExceptionMessage"));
+            } finally {
+                blocker.rollback();
+            }
+        }
+
+        // And nothing was enrolled
+        assertSectionEnrollment(DEFAULT_SECTION_ID, 0);
     }
 
     @Test
