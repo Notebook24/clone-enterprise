@@ -3,9 +3,7 @@ package com.orangeandbronze.enlistment.controllers;
 import com.orangeandbronze.enlistment.domain.*;
 import com.orangeandbronze.enlistment.repositories.*;
 import com.orangeandbronze.enlistment.queries.*;
-import jakarta.persistence.EntityManager;
 
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.annotation.Transactional;
