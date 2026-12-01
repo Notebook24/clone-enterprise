@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.*;
 import org.springframework.test.web.servlet.*;
 
 import java.sql.PreparedStatement;
+import java.sql.Connection;
 import java.time.LocalTime;
 import java.util.*;
 

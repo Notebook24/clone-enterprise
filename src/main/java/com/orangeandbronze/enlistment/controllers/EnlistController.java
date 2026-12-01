@@ -80,7 +80,6 @@ class EnlistController {
         userAction.act(student, section);
         studentRepo.save(student);
         sectionRepo.save(section);
-        return managed;
         // Only touch the model after the transaction commits, so a retry starts
         // from the original student.
         model.addAttribute("student", student);
