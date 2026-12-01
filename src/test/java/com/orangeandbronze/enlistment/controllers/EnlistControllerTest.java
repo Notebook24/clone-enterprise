@@ -7,11 +7,13 @@ import com.orangeandbronze.enlistment.queries.*;
 import jakarta.persistence.EntityManager;
 import org.hibernate.*;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.*;
 import org.springframework.ui.Model;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import jakarta.persistence.*;
 
@@ -22,6 +24,9 @@ import static com.orangeandbronze.enlistment.domain.TestUtils.*;
 import static com.orangeandbronze.enlistment.controllers.UserAction.CANCEL;
 import static com.orangeandbronze.enlistment.controllers.UserAction.ENLIST;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class EnlistControllerTest {
@@ -132,6 +137,80 @@ class EnlistControllerTest {
         assertAll(
                 () -> assertTrue(savedStudent.getValue().getSections().isEmpty()),
                 () -> verify(model).addAttribute("student", student),
+                () -> assertEquals("redirect:enlist", returnVal)
+        );
+    }
+
+    @Test
+    void enlistOrCancel_loads_student_before_locking_section() {
+        //Given a student in the model and a section in the repository
+        Student student = newDefaultStudent();
+        Section section = newDefaultSection();
+        Model model = mock(Model.class);
+        when(model.getAttribute("student")).thenReturn(student);
+        when(studentRepository.findById(DEFAULT_STUDENT_NUMBER)).thenReturn(Optional.of(student));
+        when(sectionRepository.findByIdForUpdate(DEFAULT_SECTION_ID)).thenReturn(Optional.of(section));
+
+        //When the student enlists
+        controller.enlistOrCancel(DEFAULT_SECTION_ID, ENLIST, model);
+
+        //Then the student is loaded first and the section lock is taken after it, to keep the lock short
+        InOrder inOrder = inOrder(studentRepository, sectionRepository);
+        inOrder.verify(studentRepository).findById(DEFAULT_STUDENT_NUMBER);
+        inOrder.verify(sectionRepository).findByIdForUpdate(DEFAULT_SECTION_ID);
+        inOrder.verify(studentRepository).save(student);
+    }
+
+    @Test
+    void enlistOrCancel_student_not_found_throws_without_locking_section() {
+        //Given a student in the model who no longer exists in the repository
+        Model model = mock(Model.class);
+        when(model.getAttribute("student")).thenReturn(newDefaultStudent());
+        when(studentRepository.findById(DEFAULT_STUDENT_NUMBER)).thenReturn(Optional.empty());
+
+        //When the student enlists
+        NoSuchElementException e = assertThrows(NoSuchElementException.class,
+                () -> controller.enlistOrCancel(DEFAULT_SECTION_ID, ENLIST, model));
+
+        //Then the exception names the student number and no section lock was taken
+        assertAll(
+                () -> assertTrue(e.getMessage().contains(String.valueOf(DEFAULT_STUDENT_NUMBER))),
+                () -> verifyNoInteractions(sectionRepository)
+        );
+    }
+
+    @Test
+    void enlistOrCancel_section_not_found_throws() {
+        //Given a student but no section with the given id
+        Student student = newDefaultStudent();
+        Model model = mock(Model.class);
+        when(model.getAttribute("student")).thenReturn(student);
+        when(studentRepository.findById(DEFAULT_STUDENT_NUMBER)).thenReturn(Optional.of(student));
+        when(sectionRepository.findByIdForUpdate(DEFAULT_SECTION_ID)).thenReturn(Optional.empty());
+
+        //When the student enlists
+        NoSuchElementException e = assertThrows(NoSuchElementException.class,
+                () -> controller.enlistOrCancel(DEFAULT_SECTION_ID, ENLIST, model));
+
+        //Then the exception names the section id and nothing is saved
+        assertAll(
+                () -> assertTrue(e.getMessage().contains(DEFAULT_SECTION_ID)),
+                () -> verify(studentRepository, never()).save(any()),
+                () -> verify(sectionRepository, never()).save(any())
+        );
+    }
+
+    @Test
+    void handlePessimisticLockFailure_shows_readable_message_and_redirects() {
+        //Given a lock that could not be acquired
+        RedirectAttributes redirectAttrs = mock(RedirectAttributes.class);
+
+        //When the exception handler runs
+        String returnVal = controller.handlePessimisticLockFailure(redirectAttrs);
+
+        //Then the student gets a flash message and is redirected back to the enlist page
+        assertAll(
+                () -> verify(redirectAttrs).addFlashAttribute(eq("enlistmentExceptionMessage"), anyString()),
                 () -> assertEquals("redirect:enlist", returnVal)
         );
     }
