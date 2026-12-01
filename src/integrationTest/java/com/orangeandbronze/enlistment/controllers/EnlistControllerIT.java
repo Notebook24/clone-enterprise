@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.*;
 import org.springframework.jdbc.core.*;
 import org.springframework.test.web.servlet.*;
 
+import java.time.LocalTime;
 import java.util.*;
 
 import static com.orangeandbronze.enlistment.controllers.UserAction.*;
