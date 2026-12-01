@@ -4,13 +4,8 @@ import com.orangeandbronze.enlistment.domain.*;
 import com.orangeandbronze.enlistment.repositories.*;
 import com.orangeandbronze.enlistment.queries.*;
 
-import jakarta.persistence.EntityManager;
-import org.hibernate.*;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.*;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -33,17 +28,9 @@ class EnlistControllerTest {
 
     private final SectionRepository sectionRepository = mock(SectionRepository.class);
     private final StudentRepository studentRepository = mock(StudentRepository.class);
-    private final EntityManager em = mock(EntityManager.class);
-    private final TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
     private final SectionReadModel sectionReadModel = mock(SectionReadModel.class);
     private final EnlistController controller = new EnlistController(
-            sectionRepository, studentRepository, sectionReadModel, em, transactionTemplate);
-    @BeforeEach
-    void runTransactionCallbacksDirectly() {
-        // No real transaction in a unit test: just run the callback.
-        when(transactionTemplate.execute(any())).thenAnswer(invocation ->
-                invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(mock(TransactionStatus.class)));
-    }
+            sectionRepository, studentRepository, sectionReadModel);
 
     @Test
     void enlistOrCancel_enlist_student_in_section() {
@@ -52,8 +39,8 @@ class EnlistControllerTest {
         Section section = newDefaultSection();
         Model model = mock(Model.class);
         when(model.getAttribute("student")).thenReturn(student);
-        when(em.merge(student)).thenReturn(student);
-        when(sectionRepository.findById(DEFAULT_SECTION_ID)).thenReturn(Optional.of(section));
+        when(studentRepository.findById(DEFAULT_STUDENT_NUMBER)).thenReturn(Optional.of(student));
+        when(sectionRepository.findByIdForUpdate(DEFAULT_SECTION_ID)).thenReturn(Optional.of(section));
 
         //When the student enlists in the section
         String returnVal = controller.enlistOrCancel(DEFAULT_SECTION_ID, ENLIST, model);
@@ -67,10 +54,10 @@ class EnlistControllerTest {
         assertAll(
                 //fetch the student object from the model
                 () -> verify(model).getAttribute("student"),
-                //reattach or refetch the student object to the JPA session
-                () -> verify(em).merge(student),
+                //reload the student by number within the transaction
+                () -> verify(studentRepository).findById(DEFAULT_STUDENT_NUMBER),
                 //fetch a section object from the database using the sectionId param
-                () -> verify(sectionRepository).findById(DEFAULT_SECTION_ID),
+                () -> verify(sectionRepository).findByIdForUpdate(DEFAULT_SECTION_ID),
                 //pass the section object into the enlist method of the student object
                 () -> assertSame(student, savedStudent.getValue()),
                 () -> assertSame(section, savedSection.getValue()),
@@ -92,8 +79,8 @@ class EnlistControllerTest {
         Student student = newStudent(DEFAULT_STUDENT_NUMBER, List.of(section));
         Model model = mock(Model.class);
         when(model.getAttribute("student")).thenReturn(student);
-        when(em.merge(student)).thenReturn(student);
-        when(sectionRepository.findById(DEFAULT_SECTION_ID)).thenReturn(Optional.of(section));
+        when(studentRepository.findById(DEFAULT_STUDENT_NUMBER)).thenReturn(Optional.of(student));
+        when(sectionRepository.findByIdForUpdate(DEFAULT_SECTION_ID)).thenReturn(Optional.of(section));
 
         //When the student cancels the section
         String returnVal = controller.enlistOrCancel(DEFAULT_SECTION_ID, CANCEL, model);
@@ -106,8 +93,8 @@ class EnlistControllerTest {
         verify(sectionRepository).save(savedSection.capture());
         assertAll(
                 () -> verify(model).getAttribute("student"),
-                () -> verify(em).merge(student),
-                () -> verify(sectionRepository).findById(DEFAULT_SECTION_ID),
+                () -> verify(studentRepository).findById(DEFAULT_STUDENT_NUMBER),
+                () -> verify(sectionRepository).findByIdForUpdate(DEFAULT_SECTION_ID),
                 () -> assertSame(student, savedStudent.getValue()),
                 () -> assertSame(section, savedSection.getValue()),
                 () -> assertFalse(savedStudent.getValue().getSections().contains(section)),
@@ -123,8 +110,8 @@ class EnlistControllerTest {
         Student student = newDefaultStudent();
         Model model = mock(Model.class);
         when(model.getAttribute("student")).thenReturn(student);
-        when(em.merge(student)).thenReturn(student);
-        when(sectionRepository.findById(DEFAULT_SECTION_ID)).thenReturn(Optional.of(section));
+        when(studentRepository.findById(DEFAULT_STUDENT_NUMBER)).thenReturn(Optional.of(student));
+        when(sectionRepository.findByIdForUpdate(DEFAULT_SECTION_ID)).thenReturn(Optional.of(section));
 
         //When the student cancels that section
         String returnVal = controller.enlistOrCancel(DEFAULT_SECTION_ID, CANCEL, model);
