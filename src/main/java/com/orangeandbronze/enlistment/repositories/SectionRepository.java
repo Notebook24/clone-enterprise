@@ -15,8 +15,12 @@ import java.util.Optional;
 @Repository
 public interface SectionRepository extends JpaRepository<Section, String> {
 
-  /** How long a request waits for a section row lock before failing. A String because annotation values must be constants. */
+    /** Maximum wait for a section row lock, in milliseconds. */
     String LOCK_TIMEOUT_MILLIS = "2000";
+
+    // Hibernate's PostgreSQL dialect does not enforce positive JPA lock timeouts.
+    @Query(value = "select set_config('lock_timeout', '" + LOCK_TIMEOUT_MILLIS + "ms', true)", nativeQuery = true)
+    String setSectionLockTimeout();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = LOCK_TIMEOUT_MILLIS))

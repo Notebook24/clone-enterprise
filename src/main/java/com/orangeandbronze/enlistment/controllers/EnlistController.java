@@ -7,6 +7,8 @@ import com.orangeandbronze.enlistment.queries.*;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.ui.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.*;
@@ -14,7 +16,7 @@ import org.springframework.web.servlet.view.*;
 
 import java.util.*;
 import java.util.function.*;
-import java.util.stream.*;
+
 
 @Controller
 @RequestMapping("enlist")
@@ -73,15 +75,27 @@ class EnlistController {
         int studentNumber = ((Student) model.getAttribute("student")).getStudentNumber();
         Student student = studentRepo.findById(studentNumber).orElseThrow(
                 () -> new NoSuchElementException("No student for studentNumber " + studentNumber));
+        sectionRepo.setSectionLockTimeout();
         Section section = sectionRepo.findByIdForUpdate(sectionId).orElseThrow(
                 () -> new NoSuchElementException("No section for sectionId " + sectionId));
         userAction.act(student, section);
         studentRepo.save(student);
         sectionRepo.save(section);
-        // Only touch the model after the transaction commits, so a retry starts
-        // from the original student.
-        model.addAttribute("student", student);
+        updateStudentAfterCommit(model, student);
         return "redirect:enlist";
+    }
+
+    private void updateStudentAfterCommit(Model model, Student student) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            model.addAttribute("student", student);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                model.addAttribute("student", student);
+            }
+        });
     }
 
     @ExceptionHandler(EnlistmentException.class)
@@ -92,7 +106,7 @@ class EnlistController {
 
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public String handlePessimisticLockFailure(RedirectAttributes redirectAttrs) {
-        redirectAttrs.addFlashAttribute("enlistmentExceptionMessage", "The section changed during your request. Please try again.");
+        redirectAttrs.addFlashAttribute("enlistmentExceptionMessage", "The section is busy. Please try again.");
         return "redirect:enlist";
     }
 

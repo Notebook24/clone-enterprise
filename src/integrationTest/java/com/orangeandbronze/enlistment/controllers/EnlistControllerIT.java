@@ -5,7 +5,6 @@ import com.orangeandbronze.enlistment.repositories.*;
 
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.*;
-import org.springframework.jdbc.core.*;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.*;
 
@@ -21,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@TestPropertySource(properties = "spring.datasource.hikari.connection-init-sql=SET lock_timeout = 2000")
+@TestPropertySource(properties = "spring.jpa.properties.hibernate.hbm2ddl.import_files=")
 class EnlistControllerIT extends ControllerIntegrationTest {
 
     @Autowired
@@ -105,10 +104,10 @@ class EnlistControllerIT extends ControllerIntegrationTest {
             try {
                 // When the student enlists and the lock cannot be acquired within the timeout
                 // Then the student is redirected with a readable message, not a 500 page
-                 assertTimeoutPreemptively(java.time.Duration.ofSeconds(15), () ->
+                assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () ->
                         enlistRequest(student, DEFAULT_SECTION_ID, ENLIST)
                                 .andExpect(status().is3xxRedirection())
-                                .andExpect(flash().attributeExists("enlistmentExceptionMessage")));
+                                .andExpect(flash().attribute("enlistmentExceptionMessage", "The section is busy. Please try again.")));
             } finally {
                 blocker.rollback();
             }
@@ -230,13 +229,13 @@ class EnlistControllerIT extends ControllerIntegrationTest {
 
     private void givenSection(String sectionId, String subjectId, Days days, LocalTime start, LocalTime end,
                               String roomName, int facultyNumber, String firstName, String lastName) {
-        jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, ?)", roomName, DEFAULT_ROOM_CAPACITY);
+        jdbcTemplate.update("INSERT INTO room (name, capacity, version) VALUES (?, ?, 0)", roomName, DEFAULT_ROOM_CAPACITY);
         jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", subjectId);
-        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
+        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname, version) VALUES (?, ?, ?, 0)",
                 facultyNumber, firstName, lastName);
         jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number) " +
-                        "VALUES (?, 0, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number, version) " +
+                        "VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0)",
                 sectionId, days.ordinal(), start, end, roomName, subjectId, facultyNumber);
     }
 
