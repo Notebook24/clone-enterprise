@@ -12,6 +12,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.LocalTime;
 import java.util.*;
+import javax.sql.DataSource;
 
 import static com.orangeandbronze.enlistment.controllers.UserAction.*;
 import static com.orangeandbronze.enlistment.domain.TestUtils.*;
@@ -28,6 +29,9 @@ class EnlistControllerIT extends ControllerIntegrationTest {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @Autowired
+    private DataSource dataSource;
 
     private static final int NUMBER_OF_STUDENTS = 5;
 
@@ -93,7 +97,7 @@ class EnlistControllerIT extends ControllerIntegrationTest {
         Student student = givenStudent(DEFAULT_STUDENT_NUMBER);
         givenSectionWithCapacity(DEFAULT_ROOM_CAPACITY);
 
-        try (Connection blocker = jdbcTemplate.getDataSource().getConnection()) {
+        try (Connection blocker = dataSource.getConnection()) {
             blocker.setAutoCommit(false);
             try (PreparedStatement lock = blocker.prepareStatement(
                     "SELECT 1 FROM section WHERE section_id = ? FOR UPDATE")) {
