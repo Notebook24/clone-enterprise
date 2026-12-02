@@ -8,8 +8,8 @@ import org.springframework.beans.factory.annotation.*;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.*;
 
-import java.sql.PreparedStatement;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.time.LocalTime;
 import java.util.*;
 
@@ -104,8 +104,8 @@ class EnlistControllerIT extends ControllerIntegrationTest {
             try {
                 // When the student enlists and the lock cannot be acquired within the timeout
                 // Then the student is redirected with a readable message, not a 500 page
-                assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () ->
-                        enlistRequest(student, DEFAULT_SECTION_ID, ENLIST)
+                assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), ()
+                        -> enlistRequest(student, DEFAULT_SECTION_ID, ENLIST)
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(flash().attribute("enlistmentExceptionMessage", "The section is busy. Please try again.")));
             } finally {
@@ -147,14 +147,19 @@ class EnlistControllerIT extends ControllerIntegrationTest {
         );
     }
 
-    /** Inserts a student and loads it for use as the session student. */
+    /**
+     * Inserts a student and loads it for use as the session student.
+     */
     private Student givenStudent(int studentNumber) {
         jdbcTemplate.update("INSERT INTO student (student_number, firstname, lastname) VALUES (?, ?, ?)",
                 studentNumber, "firstname", "lastname");
         return studentRepository.findById(studentNumber).orElseThrow();
     }
 
-    /** Inserts the students used in concurrent tests and loads them before any requests start. */
+    /**
+     * Inserts the students used in concurrent tests and loads them before any
+     * requests start.
+     */
     private List<Student> givenStudents() {
         final int firstStudentNumber = 11;
         final int lastStudentNumber = firstStudentNumber + NUMBER_OF_STUDENTS - 1;
@@ -171,7 +176,10 @@ class EnlistControllerIT extends ControllerIntegrationTest {
         return students;
     }
 
-    /** Creates an empty default section with its subject, instructor and a room of the given capacity. */
+    /**
+     * Creates an empty default section with its subject, instructor and a room
+     * of the given capacity.
+     */
     private void givenSectionWithCapacity(int capacity) {
         final String roomName = "roomName";
         givenRoom(roomName, capacity);
@@ -181,7 +189,10 @@ class EnlistControllerIT extends ControllerIntegrationTest {
                 Days.MTH, TIME_0900, TIME_1000, DEFAULT_FACULTY_NUMBER);
     }
 
-    /** Seeds one enrollment and its stored count in an existing section, then loads the session student. */
+    /**
+     * Seeds one enrollment and its stored count in an existing section, then
+     * loads the session student.
+     */
     private Student givenStudentEnlistedIn(String sectionId) {
         givenStudent(DEFAULT_STUDENT_NUMBER);
         jdbcTemplate.update("UPDATE section SET number_of_students = ? WHERE section_id = ?",
@@ -192,13 +203,19 @@ class EnlistControllerIT extends ControllerIntegrationTest {
         return studentRepository.findById(DEFAULT_STUDENT_NUMBER).orElseThrow();
     }
 
-    /** Sends an enlist or cancel request with the student in session, leaving response assertions to the caller. */
+    /**
+     * Sends an enlist or cancel request with the student in session, leaving
+     * response assertions to the caller.
+     */
     private ResultActions enlistRequest(Student student, String sectionId, UserAction action) throws Exception {
         return mockMvc.perform(post("/enlist").sessionAttr("student", student)
                 .param("sectionId", sectionId).param("userAction", action.name()));
     }
 
-    /** Checks both enrollment links and the section's stored count against the expected total. */
+    /**
+     * Checks both enrollment links and the section's stored count against the
+     * expected total.
+     */
     private void assertSectionEnrollment(String sectionId, int expected) {
         assertAll(
                 () -> {
@@ -214,7 +231,10 @@ class EnlistControllerIT extends ControllerIntegrationTest {
         );
     }
 
-    /** Checks the number of enrollment rows for the specified student and section. */
+    /**
+     * Checks the number of enrollment rows for the specified student and
+     * section.
+     */
     private void assertStudentEnrollment(int studentNumber, String sectionId, int expected) {
         int associationCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM student_sections WHERE student_student_number = ? AND sections_section_id = ?",
@@ -228,14 +248,14 @@ class EnlistControllerIT extends ControllerIntegrationTest {
     }
 
     private void givenSection(String sectionId, String subjectId, Days days, LocalTime start, LocalTime end,
-                              String roomName, int facultyNumber, String firstName, String lastName) {
+            String roomName, int facultyNumber, String firstName, String lastName) {
         jdbcTemplate.update("INSERT INTO room (name, capacity, version) VALUES (?, ?, 0)", roomName, DEFAULT_ROOM_CAPACITY);
         jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", subjectId);
         jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname, version) VALUES (?, ?, ?, 0)",
                 facultyNumber, firstName, lastName);
         jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number, version) " +
-                        "VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0)",
+                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number, version) "
+                + "VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0)",
                 sectionId, days.ordinal(), start, end, roomName, subjectId, facultyNumber);
     }
 
