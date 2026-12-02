@@ -3,21 +3,20 @@ package com.orangeandbronze.enlistment.controllers;
 import com.orangeandbronze.enlistment.domain.*;
 import com.orangeandbronze.enlistment.repositories.*;
 import com.orangeandbronze.enlistment.queries.*;
-import jakarta.persistence.EntityManager;
-import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.retry.annotation.Backoff;
-import org.springframework.retry.annotation.Retryable;
-import org.springframework.transaction.support.TransactionTemplate;
+
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.*;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.ui.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.*;
 import org.springframework.web.servlet.view.*;
 
-import jakarta.transaction.*;
 import java.util.*;
 import java.util.function.*;
-import java.util.stream.*;
+
 
 @Controller
 @RequestMapping("enlist")
@@ -29,17 +28,12 @@ class EnlistController {
 
     private final SectionRepository sectionRepo;
     private final StudentRepository studentRepo;
-    private final EntityManager entityManager;
-    private final TransactionTemplate transactionTemplate;
     private final SectionReadModel sectionReadModel;
 
     EnlistController(SectionRepository sectionRepo, StudentRepository studentRepo,
-                     SectionReadModel sectionReadModel, EntityManager entityManager,
-                     TransactionTemplate transactionTemplate) {
+                     SectionReadModel sectionReadModel) {
         this.sectionRepo = sectionRepo;
         this.studentRepo = studentRepo;
-        this.entityManager = entityManager;
-        this.transactionTemplate = transactionTemplate;
         this.sectionReadModel = sectionReadModel;
     }
 
@@ -75,23 +69,33 @@ class EnlistController {
     }
 
     @PostMapping
-    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 25))
+    @Transactional
     public String enlistOrCancel(@RequestParam String sectionId,
                                  @RequestParam UserAction userAction, Model model) {
-        Student student = (Student) model.getAttribute("student");
-        Student updated = transactionTemplate.execute(status -> {
-            Student managed = entityManager.merge(student);
-            Section section = sectionRepo.findById(sectionId).orElseThrow(
-                    () -> new NoSuchElementException("No section for sectionId " + sectionId));
-            userAction.act(managed, section);
-            studentRepo.save(managed);
-            sectionRepo.save(section);
-            return managed;
-        });
-        // Only touch the model after the transaction commits, so a retry starts
-        // from the original student.
-        model.addAttribute("student", updated);
+        int studentNumber = ((Student) model.getAttribute("student")).getStudentNumber();
+        Student student = studentRepo.findById(studentNumber).orElseThrow(
+                () -> new NoSuchElementException("No student for studentNumber " + studentNumber));
+        sectionRepo.setSectionLockTimeout();
+        Section section = sectionRepo.findByIdForUpdate(sectionId).orElseThrow(
+                () -> new NoSuchElementException("No section for sectionId " + sectionId));
+        userAction.act(student, section);
+        studentRepo.save(student);
+        sectionRepo.save(section);
+        updateStudentAfterCommit(model, student);
         return "redirect:enlist";
+    }
+
+    private void updateStudentAfterCommit(Model model, Student student) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            model.addAttribute("student", student);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                model.addAttribute("student", student);
+            }
+        });
     }
 
     @ExceptionHandler(EnlistmentException.class)
@@ -100,9 +104,9 @@ class EnlistController {
         return "redirect:enlist";
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    public String handleOptimisticLockFailure(RedirectAttributes redirectAttrs) {
-        redirectAttrs.addFlashAttribute("enlistmentExceptionMessage", "The section changed during your request. Please try again.");
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public String handlePessimisticLockFailure(RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("enlistmentExceptionMessage", "The section is busy. Please try again.");
         return "redirect:enlist";
     }
 

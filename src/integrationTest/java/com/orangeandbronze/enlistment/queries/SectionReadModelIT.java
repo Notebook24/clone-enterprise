@@ -5,12 +5,14 @@ import com.orangeandbronze.enlistment.domain.Days;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 
 import java.time.LocalTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@TestPropertySource(properties = "spring.jpa.properties.hibernate.hbm2ddl.import_files=")
 class SectionReadModelIT extends ControllerIntegrationTest {
 
     @Autowired
@@ -67,13 +69,13 @@ class SectionReadModelIT extends ControllerIntegrationTest {
 
     private void seedSection(String sectionId, String subjectId, Days days, LocalTime start, LocalTime end,
                              String roomName, int facultyNumber, String firstName, String lastName) {
-        jdbcTemplate.update("INSERT INTO room (name, capacity) VALUES (?, 10)", roomName);
+        jdbcTemplate.update("INSERT INTO room (name, capacity, version) VALUES (?, 10, 0)", roomName);
         jdbcTemplate.update("INSERT INTO subject (subject_id) VALUES (?)", subjectId);
-        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname) VALUES (?, ?, ?)",
+        jdbcTemplate.update("INSERT INTO faculty (faculty_number, firstname, lastname, version) VALUES (?, ?, ?, 0)",
                 facultyNumber, firstName, lastName);
         jdbcTemplate.update(
-                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number) " +
-                        "VALUES (?, 0, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO section (section_id, number_of_students, days, start_time, end_time, room_name, subject_subject_id, instructor_faculty_number, version) " +
+                        "VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0)",
                 sectionId, days.ordinal(), start, end, roomName, subjectId, facultyNumber);
     }
 
