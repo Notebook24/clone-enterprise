@@ -103,7 +103,7 @@ class SectionsController {
     }
 
     private Faculty findInstructor(int facultyNumber) {
-        return facultyRepo.findByIdForUpdate(facultyNumber).orElseThrow(
+        return facultyRepo.findByIdForceIncrement(facultyNumber).orElseThrow(
                 () -> new NoSuchElementException("no faculty found for facultyNumber " + facultyNumber));
     }
 

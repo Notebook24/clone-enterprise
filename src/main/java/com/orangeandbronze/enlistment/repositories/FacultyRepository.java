@@ -11,5 +11,5 @@ public interface FacultyRepository extends JpaRepository<Faculty, Integer> {
 
     @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
     @Query("SELECT f FROM Faculty f WHERE f.facultyNumber = :facultyNumber")
-    Optional<Faculty> findByIdForUpdate(Integer facultyNumber);
+    Optional<Faculty> findByIdForceIncrement(Integer facultyNumber);
 }
