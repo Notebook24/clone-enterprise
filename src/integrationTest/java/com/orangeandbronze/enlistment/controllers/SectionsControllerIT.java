@@ -2,11 +2,15 @@ package com.orangeandbronze.enlistment.controllers;
 
 import com.orangeandbronze.enlistment.domain.*;
 import com.orangeandbronze.enlistment.repositories.RoomRepository;
+import com.orangeandbronze.enlistment.repositories.SectionRepository;
 import org.aopalliance.intercept.MethodInterceptor;
+import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.*;
 
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
 import static com.orangeandbronze.enlistment.domain.Days.MTH;
@@ -36,6 +40,9 @@ class SectionsControllerIT extends ControllerIntegrationTest {
 
     @Autowired
     private RoomRepository roomRepository;
+
+    @Autowired
+    private SectionRepository sectionRepository;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -88,43 +95,101 @@ class SectionsControllerIT extends ControllerIntegrationTest {
         givenFaculty(DEFAULT_FACULTY_NUMBER);
         Admin admin = mock(Admin.class);
 
-        TransactionTemplate competingUpdate = new TransactionTemplate(transactionManager);
-        competingUpdate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        MethodInterceptor bumpVersionAfterRead = invocation -> {
-            Object result = invocation.proceed();
-            if (invocation.getMethod().getName().equals("findById")
-                    && DEFAULT_ROOM_NAME.equals(invocation.getArguments()[0])) {
-                // Commit the version bump after the read so Hibernate holds a stale room version.
-                competingUpdate.executeWithoutResult(status -> {
-                    // Fail quickly if the room lookup holds a lock that blocks the update.
-                    jdbcTemplate.execute("SET LOCAL lock_timeout = '2s'");
-                    assertEquals(1, jdbcTemplate.update(
-                            "UPDATE room SET version = version + 1 WHERE name = ?", DEFAULT_ROOM_NAME));
-                });
-            }
-            return result;
-        };
-
-        // Hook the real repository so the POST still exercises Spring's retry and transaction advice.
-        Advised repositoryProxy = (Advised) roomRepository;
-        repositoryProxy.addAdvice(0, bumpVersionAfterRead);
-        try {
-            // When the admin creates a section and all optimistic lock retries are exhausted
-            // One POST hits the same forced conflict on every attempt.
-            createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
-                    TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
-                    // Then an error flash message is set, redirecting back to sections
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("sections"))
-                    .andExpect(flash().attributeCount(1))
-                    .andExpect(flash().attribute("sectionExceptionMessage",
-                            "The room schedule changed during your request. Please try again."));
-        } finally {
-            repositoryProxy.removeAdvice(bumpVersionAfterRead);
-        }
+        // When the admin creates a section and all optimistic lock retries are exhausted
+        afterDefaultRoomRead(
+                () -> assertEquals(1, jdbcTemplate.update(
+                        "UPDATE room SET version = version + 1 WHERE name = ?", DEFAULT_ROOM_NAME)),
+                () -> createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
+                        // Then an error flash message is set, redirecting back to sections
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("sections"))
+                        .andExpect(flash().attributeCount(1))
+                        .andExpect(flash().attribute("sectionExceptionMessage",
+                                "The room schedule changed during your request. Please try again."))
+        );
 
         // A commit-time conflict must roll back both the section and its room link.
         assertSectionAbsent(DEFAULT_SECTION_ID);
+    }
+
+    @Test
+    void createSection_succeeds_after_initial_optimistic_lock_failure() throws Exception {
+        // Given a subject, room, faculty, and a competing update on the first attempt only
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        Admin admin = mock(Admin.class);
+        int countBefore = sectionCount();
+        AtomicInteger attempts = new AtomicInteger(0);
+
+        // When the admin creates a section whose first commit fails with an optimistic lock conflict
+        afterDefaultRoomRead(
+                () -> {
+                    if (attempts.incrementAndGet() == 1) {
+                        assertEquals(1, jdbcTemplate.update(
+                                "UPDATE room SET version = version + 1 WHERE name = ?", DEFAULT_ROOM_NAME));
+                    }
+                },
+                () -> createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
+                        // Then the retry succeeds and sets the success flash message
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("sections"))
+                        .andExpect(flash().attribute("sectionSuccessMessage",
+                                "Successfully created new section " + DEFAULT_SECTION_ID))
+        );
+
+        // And the section is saved once after retrying
+        assertAll(
+                () -> assertEquals(2, attempts.get(), "should retry once after initial optimistic lock failure"),
+                () -> assertSectionCount(countBefore + 1),
+                () -> assertSectionDetails(DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
+                        TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
+        );
+    }
+
+    @Test
+    void create_section_reloads_fresh_data_on_retry() throws Exception {
+        // Given a subject, room, two instructors, and a competing section committed after attempt 1's domain checks pass
+        final int competingFacultyNumber = DEFAULT_FACULTY_NUMBER + 1;
+        givenSubject(DEFAULT_SUBJECT_ID);
+        givenRoom(DEFAULT_ROOM_NAME, DEFAULT_ROOM_CAPACITY);
+        givenFaculty(DEFAULT_FACULTY_NUMBER);
+        givenFaculty(competingFacultyNumber);
+        Admin admin = mock(Admin.class);
+        int countBefore = sectionCount();
+        AtomicInteger roomReads = new AtomicInteger(0);
+        AtomicInteger saveCalls = new AtomicInteger(0);
+
+        // When attempt 1 completes save and a competing transaction commits an overlapping section (09:00-10:30) and bumps room version
+        afterDefaultRoomRead(
+                roomReads::incrementAndGet,
+                () -> afterSectionSave(
+                        () -> {
+                            if (saveCalls.incrementAndGet() == 1) {
+                                givenExistingSection("CompetingSec", DEFAULT_SUBJECT_ID, DEFAULT_ROOM_NAME,
+                                        MTH, TIME_0900, LocalTime.of(10, 30), competingFacultyNumber);
+                                assertEquals(1, jdbcTemplate.update(
+                                        "UPDATE room SET version = version + 1 WHERE name = ?", DEFAULT_ROOM_NAME));
+                            }
+                        },
+                        () -> createSectionRequest(admin, DEFAULT_SECTION_ID, DEFAULT_SUBJECT_ID, MTH,
+                                TIME_0830, TIME_1000, DEFAULT_ROOM_NAME, DEFAULT_FACULTY_NUMBER)
+                                // Then attempt 2 reloads fresh room data and detects the newly committed 09:00-10:30 conflict
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("sections"))
+                                .andExpect(flash().attribute("sectionExceptionMessage", containsString("09:00 - 10:30")))
+                )
+        );
+
+        // And attempt 2 reloaded room before reaching save, leaving only the competing section in the DB
+        assertAll(
+                () -> assertEquals(2, roomReads.get(), "should reload room on attempt 2"),
+                () -> assertEquals(1, saveCalls.get(), "attempt 2 should reject before saving"),
+                () -> assertSectionAbsent(DEFAULT_SECTION_ID),
+                () -> assertSectionCount(countBefore + 1)
+        );
     }
 
     @Test
@@ -420,6 +485,52 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                         "SELECT COUNT(*) FROM room_sections WHERE sections_section_id = ?", Integer.class, sectionId),
                         "only one room_sections link should exist for the ID")
         );
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+
+    /** Runs a competing transaction callback right after reading the default room so Hibernate holds stale state on commit. */
+    private void afterDefaultRoomRead(Runnable onRead, ThrowingRunnable action) throws Exception {
+        afterRepositoryCall(roomRepository,
+                invocation -> invocation.getMethod().getName().equals("findById")
+                        && DEFAULT_ROOM_NAME.equals(invocation.getArguments()[0]),
+                onRead, action);
+    }
+
+    /** Runs a competing transaction callback right after calling sectionRepository.save(). */
+    private void afterSectionSave(Runnable onSave, ThrowingRunnable action) throws Exception {
+        afterRepositoryCall(sectionRepository,
+                invocation -> invocation.getMethod().getName().equals("save"),
+                onSave, action);
+    }
+
+    private void afterRepositoryCall(Object repository, Predicate<MethodInvocation> match,
+                                     Runnable onMatch, ThrowingRunnable action) throws Exception {
+        TransactionTemplate competingUpdate = new TransactionTemplate(transactionManager);
+        competingUpdate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        MethodInterceptor interceptor = invocation -> {
+            Object result = invocation.proceed();
+            if (match.test(invocation)) {
+                competingUpdate.executeWithoutResult(status -> {
+                    // Fail quickly if the current transaction holds a lock that blocks the competing update.
+                    jdbcTemplate.execute("SET LOCAL lock_timeout = '2s'");
+                    onMatch.run();
+                });
+            }
+            return result;
+        };
+
+        // Hook the real repository so the POST still exercises Spring's retry and transaction advice.
+        Advised repositoryProxy = (Advised) repository;
+        repositoryProxy.addAdvice(0, interceptor);
+        try {
+            action.run();
+        } finally {
+            repositoryProxy.removeAdvice(interceptor);
+        }
     }
 
 }
