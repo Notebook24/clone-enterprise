@@ -9,7 +9,6 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public class SectionReadModel {
@@ -69,29 +68,4 @@ public class SectionReadModel {
     public List<SectionRow> findAllSections() {
         return jdbcTemplate.query(SECTION_ROWS + SECTION_ORDER, ROW_MAPPER);
     }
-
-    public List<String> findSubjectIds() {
-        return jdbcTemplate.queryForList("SELECT subject_id FROM subject ORDER BY subject_id", String.class);
-    }
-
-    public List<RoomRow> findRooms() {
-        return jdbcTemplate.query("SELECT name, capacity FROM room ORDER BY name",
-                (rs, rowNum) -> new RoomRow(rs.getString("name"), rs.getInt("capacity")));
-    }
-
-    public List<FacultyRow> findInstructors() {
-        return jdbcTemplate.query("SELECT faculty_number, firstname, lastname FROM faculty ORDER BY faculty_number",
-                (rs, rowNum) -> new FacultyRow(rs.getInt("faculty_number"), rs.getString("firstname"),
-                        rs.getString("lastname")));
-    }
-
-    public Optional<AdminRow> findAdminById(int id) {
-        List<AdminRow> rows = jdbcTemplate.query("SELECT id, firstname, lastname FROM admin WHERE id = ?",
-                (rs, rowNum) -> new AdminRow(rs.getInt("id"), rs.getString("firstname"), rs.getString("lastname")), id);
-        return rows.stream().findFirst();
-    }
-
-    public record RoomRow(String name, int capacity) {}
-    public record FacultyRow(int facultyNumber, String firstname, String lastname) {}
-    public record AdminRow(int id, String firstname, String lastname) {}
 }

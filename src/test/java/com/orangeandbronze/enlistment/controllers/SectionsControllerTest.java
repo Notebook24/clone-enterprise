@@ -6,12 +6,13 @@ import com.orangeandbronze.enlistment.domain.Faculty;
 import com.orangeandbronze.enlistment.domain.Room;
 import com.orangeandbronze.enlistment.domain.Section;
 import com.orangeandbronze.enlistment.queries.SectionReadModel;
-import com.orangeandbronze.enlistment.queries.SectionReadModel.AdminRow;
-import com.orangeandbronze.enlistment.queries.SectionReadModel.FacultyRow;
-import com.orangeandbronze.enlistment.queries.SectionReadModel.RoomRow;
 import com.orangeandbronze.enlistment.queries.SectionRow;
+import com.orangeandbronze.enlistment.repositories.AdminRepository;
+import com.orangeandbronze.enlistment.repositories.AdminRow;
 import com.orangeandbronze.enlistment.repositories.FacultyRepository;
+import com.orangeandbronze.enlistment.repositories.FacultyRow;
 import com.orangeandbronze.enlistment.repositories.RoomRepository;
+import com.orangeandbronze.enlistment.repositories.RoomRow;
 import com.orangeandbronze.enlistment.repositories.SectionRepository;
 import com.orangeandbronze.enlistment.repositories.SubjectRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,7 @@ class SectionsControllerTest {
     static final int UNKNOWN_FACULTY_NUMBER = 999;
 
     @Mock SubjectRepository subjectRepo;
+    @Mock AdminRepository adminRepo;
     @Mock SectionReadModel sectionReadModel;
     @Mock RoomRepository roomRepo;
     @Mock SectionRepository sectionRepo;
@@ -51,11 +53,11 @@ class SectionsControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new SectionsController(subjectRepo, roomRepo, sectionRepo, facultyRepo, sectionReadModel);
+        controller = new SectionsController(subjectRepo, adminRepo, roomRepo, sectionRepo, facultyRepo, sectionReadModel);
     }
 
     @Test
-    void showPage_uses_the_read_model_for_all_page_attributes() {
+    void showPage_uses_projections_for_all_page_attributes() {
         var model = new ExtendedModelMap();
         var admin = new AdminRow(1, "Richard", "Webber");
         var subjects = List.of("Math1");
@@ -63,10 +65,10 @@ class SectionsControllerTest {
         var instructors = List.of(new FacultyRow(1, "Alice", "Anderson"));
         var sections = List.of(new SectionRow("ABC", "Math1", "MTH 08:30 - 10:00", "AS204",
                 new SectionRow.InstructorRow("Alice", "Anderson")));
-        when(sectionReadModel.findAdminById(1)).thenReturn(Optional.of(admin));
-        when(sectionReadModel.findSubjectIds()).thenReturn(subjects);
-        when(sectionReadModel.findRooms()).thenReturn(rooms);
-        when(sectionReadModel.findInstructors()).thenReturn(instructors);
+        when(adminRepo.findAdminRowById(1)).thenReturn(Optional.of(admin));
+        when(subjectRepo.findSubjectIds()).thenReturn(subjects);
+        when(roomRepo.findRoomRows()).thenReturn(rooms);
+        when(facultyRepo.findInstructorRows()).thenReturn(instructors);
         when(sectionReadModel.findAllSections()).thenReturn(sections);
 
         controller.initAdmin(model, 1, HttpMethod.GET);
@@ -78,8 +80,13 @@ class SectionsControllerTest {
                 () -> assertEquals(rooms, model.getAttribute("rooms")),
                 () -> assertEquals(instructors, model.getAttribute("instructors")),
                 () -> assertEquals(sections, model.getAttribute("sections")));
-        verify(sectionReadModel).findAdminById(1);
-        verifyNoInteractions(subjectRepo, roomRepo, sectionRepo, facultyRepo);
+        verify(adminRepo).findAdminRowById(1);
+        verify(subjectRepo).findSubjectIds();
+        verify(roomRepo).findRoomRows();
+        verify(facultyRepo).findInstructorRows();
+        verify(sectionReadModel).findAllSections();
+        verifyNoMoreInteractions(adminRepo, subjectRepo, roomRepo, facultyRepo, sectionReadModel);
+        verifyNoInteractions(sectionRepo);
     }
 
     @Test
@@ -87,12 +94,13 @@ class SectionsControllerTest {
         var model = new ExtendedModelMap();
         model.addAttribute("admin", new AdminRow(1, "Richard", "Webber"));
         var admin = new AdminRow(2, "Miranda", "Bailey");
-        when(sectionReadModel.findAdminById(2)).thenReturn(Optional.of(admin));
+        when(adminRepo.findAdminRowById(2)).thenReturn(Optional.of(admin));
 
         controller.initAdmin(model, 2, HttpMethod.GET);
 
         assertSame(admin, model.getAttribute("admin"));
-        verify(sectionReadModel).findAdminById(2);
+        verify(adminRepo).findAdminRowById(2);
+        verifyNoMoreInteractions(adminRepo);
     }
 
     @Test
@@ -104,7 +112,7 @@ class SectionsControllerTest {
         controller.initAdmin(model, null, HttpMethod.GET);
 
         assertSame(admin, model.getAttribute("admin"));
-        verifyNoInteractions(sectionReadModel);
+        verifyNoInteractions(adminRepo, sectionReadModel);
     }
 
     /** Stubs the default faculty into the repository and returns it. */

@@ -1,7 +1,9 @@
 package com.orangeandbronze.enlistment.controllers;
 
 import com.orangeandbronze.enlistment.domain.*;
+import com.orangeandbronze.enlistment.repositories.FacultyRow;
 import com.orangeandbronze.enlistment.repositories.RoomRepository;
+import com.orangeandbronze.enlistment.repositories.RoomRow;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.*;
 
@@ -106,6 +108,23 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(DEFAULT_FACULTY_FIRSTNAME)))
                 .andExpect(content().string(containsString(DEFAULT_FACULTY_LASTNAME)));
+    }
+
+    @Test
+    void show_sections_orders_form_options_by_id() throws Exception {
+        givenFaculty(0);
+        Map<String, Object> model = mockMvc.perform(get("/sections").param("id", "1"))
+                .andExpect(status().isOk()).andReturn().getModelAndView().getModel();
+
+        List<?> rooms = (List<?>) model.get("rooms");
+        List<?> instructors = (List<?>) model.get("instructors");
+        assertAll(
+                () -> assertEquals(jdbcTemplate.queryForList("SELECT subject_id FROM subject ORDER BY subject_id", String.class),
+                        model.get("subjects")),
+                () -> assertEquals(jdbcTemplate.queryForList("SELECT name FROM room ORDER BY name", String.class),
+                        rooms.stream().map(RoomRow.class::cast).map(RoomRow::name).toList()),
+                () -> assertEquals(List.of(0, 1, 2, 3, 4, 5),
+                        instructors.stream().map(FacultyRow.class::cast).map(FacultyRow::facultyNumber).toList()));
     }
 
     @Test

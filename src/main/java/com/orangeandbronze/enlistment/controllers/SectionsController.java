@@ -2,7 +2,6 @@ package com.orangeandbronze.enlistment.controllers;
 
 import com.orangeandbronze.enlistment.domain.*;
 import com.orangeandbronze.enlistment.queries.SectionReadModel;
-import com.orangeandbronze.enlistment.queries.SectionReadModel.AdminRow;
 import com.orangeandbronze.enlistment.repositories.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -26,15 +25,17 @@ import java.util.*;
 class SectionsController {
 
     private final SubjectRepository subjectRepo;
+    private final AdminRepository adminRepo;
     private final RoomRepository roomRepo;
     private final SectionRepository sectionRepo;
     private final FacultyRepository facultyRepo;
     private final SectionReadModel sectionReadModel;
 
-    public SectionsController(SubjectRepository subjectRepo, RoomRepository roomRepo, SectionRepository sectionRepo,
-                              FacultyRepository facultyRepo, SectionReadModel sectionReadModel) {
+    public SectionsController(SubjectRepository subjectRepo, AdminRepository adminRepo, RoomRepository roomRepo,
+                              SectionRepository sectionRepo, FacultyRepository facultyRepo, SectionReadModel sectionReadModel) {
         // no null check for easier testing
         this.subjectRepo = subjectRepo;
+        this.adminRepo = adminRepo;
         this.roomRepo = roomRepo;
         this.sectionRepo = sectionRepo;
         this.facultyRepo = facultyRepo;
@@ -52,16 +53,16 @@ class SectionsController {
             return;
         }
         Assert.notNull(id, "The given id must not be null");
-        AdminRow admin = sectionReadModel.findAdminById(id)
+        AdminRow admin = adminRepo.findAdminRowById(id)
                 .orElseThrow(() -> new NoSuchElementException("no admin found for adminId " + id));
         model.addAttribute("admin", admin);
     }
 
     @GetMapping
     public String showPage(Model model) {
-        model.addAttribute("subjects", sectionReadModel.findSubjectIds());
-        model.addAttribute("rooms", sectionReadModel.findRooms());
-        model.addAttribute("instructors", sectionReadModel.findInstructors());
+        model.addAttribute("subjects", subjectRepo.findSubjectIds());
+        model.addAttribute("rooms", roomRepo.findRoomRows());
+        model.addAttribute("instructors", facultyRepo.findInstructorRows());
         model.addAttribute("sections", sectionReadModel.findAllSections());
         return "sections";
     }
