@@ -9,9 +9,18 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class SectionReadModel {
+
+    private static final String SECTION_ROWS = """
+            SELECT s.section_id, s.subject_subject_id, s.days, s.start_time, s.end_time,
+                   s.room_name, f.firstname, f.lastname
+            FROM section s
+            JOIN faculty f ON f.faculty_number = s.instructor_faculty_number
+            """;
+    private static final String SECTION_ORDER = "ORDER BY s.section_id";
 
     private static final RowMapper<SectionRow> ROW_MAPPER = (rs, rowNum) -> {
         Days days = Days.values()[rs.getInt("days")];
@@ -38,32 +47,51 @@ public class SectionReadModel {
     }
 
     public List<SectionRow> findEnlistedSections(int studentNumber) {
-        String sql = """
-                SELECT s.section_id, s.subject_subject_id, s.days, s.start_time, s.end_time,
-                       s.room_name, f.firstname, f.lastname
-                FROM student_sections ss
-                JOIN section s ON s.section_id = ss.sections_section_id
-                JOIN faculty f ON f.faculty_number = s.instructor_faculty_number
+        String sql = SECTION_ROWS + """
+                JOIN student_sections ss ON ss.sections_section_id = s.section_id
                 WHERE ss.student_student_number = ?
-                ORDER BY s.section_id
-                """;
+                """ + SECTION_ORDER;
         return jdbcTemplate.query(sql, ROW_MAPPER, studentNumber);
     }
 
     public List<SectionRow> findAvailableSections(int studentNumber) {
-        String sql = """
-                SELECT s.section_id, s.subject_subject_id, s.days, s.start_time, s.end_time,
-                       s.room_name, f.firstname, f.lastname
-                FROM section s
-                JOIN faculty f ON f.faculty_number = s.instructor_faculty_number
+        String sql = SECTION_ROWS + """
                 WHERE NOT EXISTS (
                     SELECT 1
                     FROM student_sections ss
                     WHERE ss.student_student_number = ?
                       AND ss.sections_section_id = s.section_id
                 )
-                ORDER BY s.section_id
-                """;
+                """ + SECTION_ORDER;
         return jdbcTemplate.query(sql, ROW_MAPPER, studentNumber);
     }
+
+    public List<SectionRow> findAllSections() {
+        return jdbcTemplate.query(SECTION_ROWS + SECTION_ORDER, ROW_MAPPER);
+    }
+
+    public List<String> findSubjectIds() {
+        return jdbcTemplate.queryForList("SELECT subject_id FROM subject ORDER BY subject_id", String.class);
+    }
+
+    public List<RoomRow> findRooms() {
+        return jdbcTemplate.query("SELECT name, capacity FROM room ORDER BY name",
+                (rs, rowNum) -> new RoomRow(rs.getString("name"), rs.getInt("capacity")));
+    }
+
+    public List<FacultyRow> findInstructors() {
+        return jdbcTemplate.query("SELECT faculty_number, firstname, lastname FROM faculty ORDER BY faculty_number",
+                (rs, rowNum) -> new FacultyRow(rs.getInt("faculty_number"), rs.getString("firstname"),
+                        rs.getString("lastname")));
+    }
+
+    public Optional<AdminRow> findAdminById(int id) {
+        List<AdminRow> rows = jdbcTemplate.query("SELECT id, firstname, lastname FROM admin WHERE id = ?",
+                (rs, rowNum) -> new AdminRow(rs.getInt("id"), rs.getString("firstname"), rs.getString("lastname")), id);
+        return rows.stream().findFirst();
+    }
+
+    public record RoomRow(String name, int capacity) {}
+    public record FacultyRow(int facultyNumber, String firstname, String lastname) {}
+    public record AdminRow(int id, String firstname, String lastname) {}
 }

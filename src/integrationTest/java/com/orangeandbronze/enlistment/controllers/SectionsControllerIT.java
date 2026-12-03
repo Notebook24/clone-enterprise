@@ -20,11 +20,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.MatcherAssert.assertThat;
 import org.springframework.test.web.servlet.*;
 import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -104,6 +106,30 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(DEFAULT_FACULTY_FIRSTNAME)))
                 .andExpect(content().string(containsString(DEFAULT_FACULTY_LASTNAME)));
+    }
+
+    @Test
+    void createSection_redirect_renders_saved_section_and_flash_with_same_admin_session() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(get("/sections").session(session).param("id", "1"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/sections").session(session)
+                        .param("sectionId", "REDIRECTSECTION")
+                        .param("subjectId", "Math1")
+                        .param("days", "MTH")
+                        .param("start", "10:00")
+                        .param("end", "11:30")
+                        .param("roomName", "AS204")
+                        .param("facultyNumber", "1"))
+                .andExpect(redirectedUrl("sections"));
+
+        String html = mockMvc.perform(get("/sections").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Successfully created new section REDIRECTSECTION")))
+                .andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
+        assertThat(html, containsString("Logged in as <span>Richard</span> <span>Webber</span>, Admin ID#<span>1</span>"));
+        assertThat(tableRows(html, "id=\"sections\""),
+                hasItem("REDIRECTSECTION|Math1|MTH 10:00 - 11:30|AS204|Alice Anderson"));
     }
 
     @Test

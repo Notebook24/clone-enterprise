@@ -1,14 +1,18 @@
 package com.orangeandbronze.enlistment.controllers;
 
 import com.orangeandbronze.enlistment.domain.*;
+import com.orangeandbronze.enlistment.queries.SectionReadModel;
+import com.orangeandbronze.enlistment.queries.SectionReadModel.AdminRow;
 import com.orangeandbronze.enlistment.repositories.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpMethod;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.annotation.*;
 import org.springframework.ui.*;
+import org.springframework.util.Assert;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.*;
 
@@ -22,35 +26,43 @@ import java.util.*;
 class SectionsController {
 
     private final SubjectRepository subjectRepo;
-    private final AdminRepository adminRepo;
     private final RoomRepository roomRepo;
     private final SectionRepository sectionRepo;
     private final FacultyRepository facultyRepo;
+    private final SectionReadModel sectionReadModel;
 
-    public SectionsController(SubjectRepository subjectRepo, AdminRepository adminRepo, RoomRepository roomRepo,
-                              SectionRepository sectionRepo, FacultyRepository facultyRepo) {
+    public SectionsController(SubjectRepository subjectRepo, RoomRepository roomRepo, SectionRepository sectionRepo,
+                              FacultyRepository facultyRepo, SectionReadModel sectionReadModel) {
         // no null check for easier testing
         this.subjectRepo = subjectRepo;
-        this.adminRepo = adminRepo;
         this.roomRepo = roomRepo;
         this.sectionRepo = sectionRepo;
         this.facultyRepo = facultyRepo;
+        this.sectionReadModel = sectionReadModel;
     }
 
-    @ModelAttribute("admin")
-    public Admin admin(Integer id) {
-        return adminRepo.findById(id).orElseThrow(() -> new NoSuchElementException("no admin found for adminId " + id));
+    @ModelAttribute
+    public void initAdmin(Model model, Integer id, HttpMethod method) {
+        Object sessionAdmin = model.getAttribute("admin");
+        boolean explicitPageId = id != null && (HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method));
+        if (sessionAdmin != null && !explicitPageId) {
+            if (sessionAdmin instanceof Admin admin) {
+                model.addAttribute("admin", new AdminRow(admin.getId(), admin.getFirstname(), admin.getLastname()));
+            }
+            return;
+        }
+        Assert.notNull(id, "The given id must not be null");
+        AdminRow admin = sectionReadModel.findAdminById(id)
+                .orElseThrow(() -> new NoSuchElementException("no admin found for adminId " + id));
+        model.addAttribute("admin", admin);
     }
 
     @GetMapping
-    public String showPage(Model model, Integer id) {
-        Admin admin = id == null ? (Admin) model.getAttribute("admin") :
-                adminRepo.findById(id).orElseThrow(() -> new NoSuchElementException("no admin found for adminId " + id));
-        model.addAttribute("admin", admin);
-        model.addAttribute("subjects", subjectRepo.findAll());
-        model.addAttribute("rooms", roomRepo.findAll());
-        model.addAttribute("instructors", facultyRepo.findAll());
-        model.addAttribute("sections", sectionRepo.findAll());
+    public String showPage(Model model) {
+        model.addAttribute("subjects", sectionReadModel.findSubjectIds());
+        model.addAttribute("rooms", sectionReadModel.findRooms());
+        model.addAttribute("instructors", sectionReadModel.findInstructors());
+        model.addAttribute("sections", sectionReadModel.findAllSections());
         return "sections";
     }
 

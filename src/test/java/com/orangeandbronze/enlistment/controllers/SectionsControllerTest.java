@@ -5,7 +5,11 @@ import com.orangeandbronze.enlistment.domain.EnlistmentException;
 import com.orangeandbronze.enlistment.domain.Faculty;
 import com.orangeandbronze.enlistment.domain.Room;
 import com.orangeandbronze.enlistment.domain.Section;
-import com.orangeandbronze.enlistment.repositories.AdminRepository;
+import com.orangeandbronze.enlistment.queries.SectionReadModel;
+import com.orangeandbronze.enlistment.queries.SectionReadModel.AdminRow;
+import com.orangeandbronze.enlistment.queries.SectionReadModel.FacultyRow;
+import com.orangeandbronze.enlistment.queries.SectionReadModel.RoomRow;
+import com.orangeandbronze.enlistment.queries.SectionRow;
 import com.orangeandbronze.enlistment.repositories.FacultyRepository;
 import com.orangeandbronze.enlistment.repositories.RoomRepository;
 import com.orangeandbronze.enlistment.repositories.SectionRepository;
@@ -16,8 +20,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpMethod;
+import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -34,7 +41,7 @@ class SectionsControllerTest {
     static final int UNKNOWN_FACULTY_NUMBER = 999;
 
     @Mock SubjectRepository subjectRepo;
-    @Mock AdminRepository adminRepo;
+    @Mock SectionReadModel sectionReadModel;
     @Mock RoomRepository roomRepo;
     @Mock SectionRepository sectionRepo;
     @Mock FacultyRepository facultyRepo;
@@ -44,7 +51,60 @@ class SectionsControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new SectionsController(subjectRepo, adminRepo, roomRepo, sectionRepo, facultyRepo);
+        controller = new SectionsController(subjectRepo, roomRepo, sectionRepo, facultyRepo, sectionReadModel);
+    }
+
+    @Test
+    void showPage_uses_the_read_model_for_all_page_attributes() {
+        var model = new ExtendedModelMap();
+        var admin = new AdminRow(1, "Richard", "Webber");
+        var subjects = List.of("Math1");
+        var rooms = List.of(new RoomRow("AS204", 10));
+        var instructors = List.of(new FacultyRow(1, "Alice", "Anderson"));
+        var sections = List.of(new SectionRow("ABC", "Math1", "MTH 08:30 - 10:00", "AS204",
+                new SectionRow.InstructorRow("Alice", "Anderson")));
+        when(sectionReadModel.findAdminById(1)).thenReturn(Optional.of(admin));
+        when(sectionReadModel.findSubjectIds()).thenReturn(subjects);
+        when(sectionReadModel.findRooms()).thenReturn(rooms);
+        when(sectionReadModel.findInstructors()).thenReturn(instructors);
+        when(sectionReadModel.findAllSections()).thenReturn(sections);
+
+        controller.initAdmin(model, 1, HttpMethod.GET);
+        assertEquals("sections", controller.showPage(model));
+
+        assertAll(
+                () -> assertEquals(admin, model.getAttribute("admin")),
+                () -> assertEquals(subjects, model.getAttribute("subjects")),
+                () -> assertEquals(rooms, model.getAttribute("rooms")),
+                () -> assertEquals(instructors, model.getAttribute("instructors")),
+                () -> assertEquals(sections, model.getAttribute("sections")));
+        verify(sectionReadModel).findAdminById(1);
+        verifyNoInteractions(subjectRepo, roomRepo, sectionRepo, facultyRepo);
+    }
+
+    @Test
+    void initAdmin_switches_to_the_requested_admin_on_get() {
+        var model = new ExtendedModelMap();
+        model.addAttribute("admin", new AdminRow(1, "Richard", "Webber"));
+        var admin = new AdminRow(2, "Miranda", "Bailey");
+        when(sectionReadModel.findAdminById(2)).thenReturn(Optional.of(admin));
+
+        controller.initAdmin(model, 2, HttpMethod.GET);
+
+        assertSame(admin, model.getAttribute("admin"));
+        verify(sectionReadModel).findAdminById(2);
+    }
+
+    @Test
+    void initAdmin_reuses_the_session_admin_without_an_id() {
+        var model = new ExtendedModelMap();
+        var admin = new AdminRow(1, "Richard", "Webber");
+        model.addAttribute("admin", admin);
+
+        controller.initAdmin(model, null, HttpMethod.GET);
+
+        assertSame(admin, model.getAttribute("admin"));
+        verifyNoInteractions(sectionReadModel);
     }
 
     /** Stubs the default faculty into the repository and returns it. */
