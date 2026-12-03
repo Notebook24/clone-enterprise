@@ -48,7 +48,7 @@ public class Room {
     }
     
     void addSection(Section newSection) {
-        checkForScheduleConflict(newSection);
+        notNull(newSection, "newSection can't be null");
         sections.add(newSection);
     }
 

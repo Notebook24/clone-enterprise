@@ -78,7 +78,7 @@ public class Faculty {
     }
 
     void addSection(Section newSection) {
-        checkForScheduleConflict(newSection);
+        notNull(newSection, "newSection can't be null");
         sections.add(newSection);
     }
 
