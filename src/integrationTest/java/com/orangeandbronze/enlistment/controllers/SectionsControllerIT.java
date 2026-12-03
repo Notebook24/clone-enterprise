@@ -1,12 +1,15 @@
 package com.orangeandbronze.enlistment.controllers;
 
 import com.orangeandbronze.enlistment.domain.*;
+import com.orangeandbronze.enlistment.repositories.FacultyRow;
 import com.orangeandbronze.enlistment.repositories.RoomRepository;
+import com.orangeandbronze.enlistment.repositories.RoomRow;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.*;
 
 import java.time.*;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 import static com.orangeandbronze.enlistment.domain.Days.MTH;
@@ -18,10 +21,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.MatcherAssert.assertThat;
 import org.springframework.test.web.servlet.*;
 import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,6 +48,52 @@ class SectionsControllerIT extends ControllerIntegrationTest {
     private PlatformTransactionManager transactionManager;
 
     @Test
+    void show_sections_page_lists_subjects_rooms_instructors_and_sections() throws Exception {
+        String html = mockMvc.perform(get("/sections").param("id", "1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
+
+        assertThat(html, containsString("Logged in as <span>Richard</span> <span>Webber</span>, Admin ID#<span>1</span>"));
+
+        String subjects = html.substring(html.indexOf("id=\"subjects\""), html.indexOf("id=\"rooms\""));
+        List<String> subjectIds = List.of("PE1", "Psych101", "Econ101", "BA101", "ES1", "Com1", "Math1", "Math2", "Stat1");
+        List<String> radios = Pattern.compile("<input\\b[^>]*>").matcher(subjects)
+                .results().map(result -> result.group()).toList();
+        assertEquals(subjectIds.size(), radios.size());
+        for (String subjectId : subjectIds) {
+            assertEquals(1, radios.stream().filter(radio -> radio.contains("name=\"subjectId\"")
+                    && radio.contains("type=\"radio\"") && radio.contains(" id=\"" + subjectId + "\"")
+                    && radio.contains("value=\"" + subjectId + "\"")).count(), subjectId);
+        }
+
+        assertThat(tableRows(html, "id=\"rooms\""), containsInAnyOrder(
+                "AS204|10", "AS105|10", "FC103|10", "ENG302|10", "Stat213|10",
+                "BA313|10", "Econ123|10", "Psych217|10", "Gym|10", "SmallRoom|1"));
+        assertThat(tableRows(html, "id=\"instructors\""), containsInAnyOrder(
+                "1|Alice|Anderson", "2|Bob|Brown", "3|Carol|Clark", "4|David|Davis", "5|Eva|Evans"));
+        assertThat(tableRows(html, "id=\"sections\""), containsInAnyOrder(
+                "ABC|Math1|MTH 08:30 - 10:00|AS204|Alice Anderson",
+                "DEF|Math2|TF 10:00 - 11:30|AS105|Carol Clark",
+                "GHI|Com1|WS 11:30 - 13:00|FC103|Eva Evans",
+                "JKL|ES1|MTH 13:00 - 14:30|ENG302|Carol Clark",
+                "MNO|Stat1|TF 14:30 - 16:00|Stat213|David Davis",
+                "PQR|BA101|WS 16:00 - 17:30|BA313|Bob Brown",
+                "STU|Econ101|MTH 08:30 - 10:00|Econ123|Bob Brown",
+                "VWX|Psych101|TF 10:00 - 11:30|Psych217|David Davis",
+                "YZA|PE1|WS 11:30 - 13:00|Gym|Alice Anderson"));
+    }
+
+    private static List<String> tableRows(String html, String region) {
+        int start = html.indexOf(region);
+        String table = html.substring(start, html.indexOf("</table>", start));
+        Pattern cell = Pattern.compile("<td\\b[^>]*>([^<]+)</td>");
+        return Pattern.compile("<tr>(.*?)</tr>").matcher(table).results()
+                .map(row -> cell.matcher(row.group(1)).results()
+                        .map(value -> value.group(1)).collect(java.util.stream.Collectors.joining("|")))
+                .filter(row -> !row.isEmpty()).toList();
+    }
+
+    @Test
     void show_sections_renders_instructor_name() throws Exception {
         // Given a section assigned to a named instructor
         givenSubject("NamedSubject");
@@ -55,6 +108,47 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(DEFAULT_FACULTY_FIRSTNAME)))
                 .andExpect(content().string(containsString(DEFAULT_FACULTY_LASTNAME)));
+    }
+
+    @Test
+    void show_sections_orders_form_options_by_id() throws Exception {
+        givenFaculty(0);
+        Map<String, Object> model = mockMvc.perform(get("/sections").param("id", "1"))
+                .andExpect(status().isOk()).andReturn().getModelAndView().getModel();
+
+        List<?> rooms = (List<?>) model.get("rooms");
+        List<?> instructors = (List<?>) model.get("instructors");
+        assertAll(
+                () -> assertEquals(jdbcTemplate.queryForList("SELECT subject_id FROM subject ORDER BY subject_id", String.class),
+                        model.get("subjects")),
+                () -> assertEquals(jdbcTemplate.queryForList("SELECT name FROM room ORDER BY name", String.class),
+                        rooms.stream().map(RoomRow.class::cast).map(RoomRow::name).toList()),
+                () -> assertEquals(List.of(0, 1, 2, 3, 4, 5),
+                        instructors.stream().map(FacultyRow.class::cast).map(FacultyRow::facultyNumber).toList()));
+    }
+
+    @Test
+    void createSection_redirect_renders_saved_section_and_flash_with_same_admin_session() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(get("/sections").session(session).param("id", "1"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/sections").session(session)
+                        .param("sectionId", "REDIRECTSECTION")
+                        .param("subjectId", "Math1")
+                        .param("days", "MTH")
+                        .param("start", "10:00")
+                        .param("end", "11:30")
+                        .param("roomName", "AS204")
+                        .param("facultyNumber", "1"))
+                .andExpect(redirectedUrl("sections"));
+
+        String html = mockMvc.perform(get("/sections").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Successfully created new section REDIRECTSECTION")))
+                .andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
+        assertThat(html, containsString("Logged in as <span>Richard</span> <span>Webber</span>, Admin ID#<span>1</span>"));
+        assertThat(tableRows(html, "id=\"sections\""),
+                hasItem("REDIRECTSECTION|Math1|MTH 10:00 - 11:30|AS204|Alice Anderson"));
     }
 
     @Test

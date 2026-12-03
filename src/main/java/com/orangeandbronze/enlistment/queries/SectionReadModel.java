@@ -13,6 +13,14 @@ import java.util.List;
 @Repository
 public class SectionReadModel {
 
+    private static final String SECTION_ROWS = """
+            SELECT s.section_id, s.subject_subject_id, s.days, s.start_time, s.end_time,
+                   s.room_name, f.firstname, f.lastname
+            FROM section s
+            JOIN faculty f ON f.faculty_number = s.instructor_faculty_number
+            """;
+    private static final String SECTION_ORDER = "ORDER BY s.section_id";
+
     private static final RowMapper<SectionRow> ROW_MAPPER = (rs, rowNum) -> {
         Days days = Days.values()[rs.getInt("days")];
         LocalTime startTime = rs.getObject("start_time", LocalTime.class);
@@ -38,32 +46,26 @@ public class SectionReadModel {
     }
 
     public List<SectionRow> findEnlistedSections(int studentNumber) {
-        String sql = """
-                SELECT s.section_id, s.subject_subject_id, s.days, s.start_time, s.end_time,
-                       s.room_name, f.firstname, f.lastname
-                FROM student_sections ss
-                JOIN section s ON s.section_id = ss.sections_section_id
-                JOIN faculty f ON f.faculty_number = s.instructor_faculty_number
+        String sql = SECTION_ROWS + """
+                JOIN student_sections ss ON ss.sections_section_id = s.section_id
                 WHERE ss.student_student_number = ?
-                ORDER BY s.section_id
-                """;
+                """ + SECTION_ORDER;
         return jdbcTemplate.query(sql, ROW_MAPPER, studentNumber);
     }
 
     public List<SectionRow> findAvailableSections(int studentNumber) {
-        String sql = """
-                SELECT s.section_id, s.subject_subject_id, s.days, s.start_time, s.end_time,
-                       s.room_name, f.firstname, f.lastname
-                FROM section s
-                JOIN faculty f ON f.faculty_number = s.instructor_faculty_number
+        String sql = SECTION_ROWS + """
                 WHERE NOT EXISTS (
                     SELECT 1
                     FROM student_sections ss
                     WHERE ss.student_student_number = ?
                       AND ss.sections_section_id = s.section_id
                 )
-                ORDER BY s.section_id
-                """;
+                """ + SECTION_ORDER;
         return jdbcTemplate.query(sql, ROW_MAPPER, studentNumber);
+    }
+
+    public List<SectionRow> findAllSections() {
+        return jdbcTemplate.query(SECTION_ROWS + SECTION_ORDER, ROW_MAPPER);
     }
 }
