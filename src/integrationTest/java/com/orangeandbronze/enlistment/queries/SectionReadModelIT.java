@@ -62,6 +62,16 @@ class SectionReadModelIT extends ControllerIntegrationTest {
                 readModel.findAvailableSections(10).stream().map(SectionRow::sectionId).toList());
     }
 
+    @Test
+    void all_sections_are_ordered_by_id_and_include_enlisted_sections() {
+        seedStudent(10);
+        seedSection("SEC_B", "Math2", Days.TF, LocalTime.of(10, 0), LocalTime.of(11, 30), "FC103", 2, "Bob", "Brown");
+        seedSection("SEC_A", "Math1", Days.MTH, LocalTime.of(8, 30), LocalTime.of(10, 0), "AS204", 1, "Alice", "Anderson");
+        enlist(10, "SEC_B");
+
+        assertEquals(List.of("SEC_A", "SEC_B"), readModel.findAllSections().stream().map(SectionRow::sectionId).toList());
+    }
+
     private void seedStudent(int studentNumber) {
         jdbcTemplate.update("INSERT INTO student (student_number, firstname, lastname) VALUES (?, 'First', 'Last')",
                 studentNumber);
