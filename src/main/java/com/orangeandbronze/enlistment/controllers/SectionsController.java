@@ -21,6 +21,11 @@ import java.util.*;
 @SessionAttributes("admin")
 class SectionsController {
 
+    private static final int MAX_CREATE_SECTION_ATTEMPTS = 5;
+    private static final long MIN_BACKOFF_DELAY = 25;
+    private static final long MAX_BACKOFF_DELAY = 100;
+    private static final double BACKOFF_MULTIPLIER = 2.0;
+
     private final SubjectRepository subjectRepo;
     private final AdminRepository adminRepo;
     private final RoomRepository roomRepo;
@@ -55,7 +60,15 @@ class SectionsController {
     }
 
     @PostMapping
-    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 25))
+    @Retryable(retryFor = OptimisticLockingFailureException.class,
+               maxAttempts = MAX_CREATE_SECTION_ATTEMPTS,
+               backoff = @Backoff(
+                       delay = MIN_BACKOFF_DELAY,
+                       maxDelay = MAX_BACKOFF_DELAY,
+                       multiplier = BACKOFF_MULTIPLIER,
+                       random = true
+               )
+    )
     public String createSection(@RequestParam String sectionId, @RequestParam String subjectId, @RequestParam Days days,
                                 @RequestParam String start, @RequestParam String end, @RequestParam String roomName,
                                 @RequestParam int facultyNumber, RedirectAttributes redirectAttrs) {
