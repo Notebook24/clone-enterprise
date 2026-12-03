@@ -42,7 +42,7 @@ class SectionsController {
     }
 
     @ModelAttribute
-    public void initAdmin(Model model, Integer id, HttpMethod method) {
+    void initAdmin(Model model, Integer id, HttpMethod method) {
         Object sessionAdmin = model.getAttribute("admin");
         boolean explicitPageId = id != null && (HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method));
         if (sessionAdmin != null && !explicitPageId) {
