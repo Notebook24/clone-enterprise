@@ -121,7 +121,7 @@ class SectionsController {
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public String handleOptimisticLockFailure(RedirectAttributes redirectAttrs) {
-        redirectAttrs.addFlashAttribute("sectionExceptionMessage", "The room schedule changed during your request. Please try again.");
+        redirectAttrs.addFlashAttribute("sectionExceptionMessage", "The room or instructor schedule changed during your request. Please try again.");
         return "redirect:sections";
     }
 }

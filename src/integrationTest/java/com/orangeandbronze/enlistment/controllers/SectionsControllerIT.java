@@ -106,7 +106,7 @@ class SectionsControllerIT extends ControllerIntegrationTest {
                         .andExpect(redirectedUrl("sections"))
                         .andExpect(flash().attributeCount(1))
                         .andExpect(flash().attribute("sectionExceptionMessage",
-                                "The room schedule changed during your request. Please try again."))
+                                "The room or instructor schedule changed during your request. Please try again."))
         );
 
         // A commit-time conflict must roll back both the section and its room link.
