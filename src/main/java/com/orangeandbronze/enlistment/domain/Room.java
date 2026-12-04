@@ -1,6 +1,7 @@
 package com.orangeandbronze.enlistment.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.util.*;
 
@@ -14,6 +15,10 @@ public class Room {
     private final int capacity;
     @OneToMany
     private final Collection<Section> sections = new HashSet<>();
+
+    @Version
+    @ColumnDefault("0")
+    private int version;
 
     Room(String name, int capacity, Collection<Section> sections) {
         notBlank(name);
@@ -37,9 +42,13 @@ public class Room {
         }
     }
 
+    void checkForScheduleConflict(Section newSection) {
+        notNull(newSection, "newSection can't be null");
+        sections.forEach(curr -> curr.checkForScheduleConflict(newSection));
+    }
+    
     void addSection(Section newSection) {
         notNull(newSection, "newSection can't be null");
-        sections.forEach(currSection -> currSection.checkForScheduleConflict(newSection));
         sections.add(newSection);
     }
 

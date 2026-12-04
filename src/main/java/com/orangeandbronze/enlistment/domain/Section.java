@@ -2,6 +2,7 @@ package com.orangeandbronze.enlistment.domain;
 
 import jakarta.persistence.*;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.ColumnDefault;
 import org.springframework.data.domain.Persistable;
 import java.util.*;
 
@@ -18,13 +19,19 @@ public class Section implements Persistable<String> {
     private final Schedule schedule;
     @ManyToOne
     private final Room room;
+    @ManyToOne(optional = false)
+    private final Faculty instructor;
 
     private int numberOfStudents = 0;
+
+    @Version
+    @ColumnDefault("0")
+    private int version;
 
     @Transient
     private boolean isNew = true;
 
-    public Section(String sectionId, Subject subject, Schedule schedule, Room room) {
+    public Section(String sectionId, Subject subject, Schedule schedule, Room room, Faculty instructor) {
         notBlank(sectionId,
                 "sectionId can't be null, empty or whitespace ");
         notNull(subject, "subject can't be null");
@@ -32,15 +39,21 @@ public class Section implements Persistable<String> {
                 "sectionId must be alphanumeric, was: "
                         + sectionId);
         notNull(room, "room can't be null");
+        notNull(instructor, "instructor can't be null");
         this.sectionId = sectionId;
         this.subject = subject;
         this.schedule = schedule;
-        room.addSection(this);
+        this.instructor = instructor;
         this.room = room;
+        // Check both conflicts before changing either object
+        room.checkForScheduleConflict(this);
+        instructor.checkForScheduleConflict(this);
+        room.addSection(this);
+        instructor.addSection(this);
     }
 
-    Section(String sectionId, Subject subject, Schedule schedule, Room room, int numberOfStudents) {
-        this(sectionId, subject, schedule, room);
+    Section(String sectionId, Subject subject, Schedule schedule, Room room, Faculty instructor, int numberOfStudents) {
+        this(sectionId, subject, schedule, room, instructor);
         isTrue(numberOfStudents >= 0,
                 "numberOfStudents must be non-negative, was: " + numberOfStudents);
         this.numberOfStudents = numberOfStudents;
@@ -108,6 +121,10 @@ public class Section implements Persistable<String> {
         return room;
     }
 
+    public Faculty getInstructor() {
+        return instructor;
+    }
+
     @Override
     public String toString() {
         return sectionId;
@@ -134,5 +151,6 @@ public class Section implements Persistable<String> {
         subject = null;
         schedule = null;
         room = null;
+        instructor = null;
     }
 }

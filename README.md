@@ -51,6 +51,12 @@ Review the pending changes, apply them, and verify the result before starting th
 
 Use the same `update` workflow to build the schema on an empty database that does not need sample data. The baseline creates the schema. Sample data is loaded by Hibernate's one-time `create` procedure above.
 
+### Changeset ID convention
+
+New changesets in `src/main/resources/db/changelog/db.changelog-master.sql` use the ID format `<author>:<epoch-millis>-<sequence>`, for example `--changeset jdoe:1764720000000-1`.
+
+The existing changesets use `enlistment:<slug>` (for example `enlistment:baseline-create-subject`). Keep them as they are. They have already been applied, and Liquibase identifies each applied changeset by its ID and checksum, so renaming or editing one would make `update` fail validation or run it again.
+
 ## Tests
 
 Run `./gradlew test integrationTest`. Integration tests require Docker. Controller tests create and seed their schema with Hibernate. The schema migration test uses an empty PostgreSQL container, applies Liquibase migrations, and starts Spring with Hibernate validation.
